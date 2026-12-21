@@ -44,7 +44,7 @@ jobs:
           text = dockerfile.read_text()
           text = text.replace(
               "ARG ANDROID_NDK_VERSION=23.2.8568313",
-              "ARG ANDROID_NDK_VERSION=23.2.8568313\\nARG ANDROID_API_LEVEL=24\\nARG ANDROID_ABIS=arm64-v8a",
+              "ARG ANDROID_NDK_VERSION=23.2.8568313\nARG ANDROID_API_LEVEL=24\nARG ANDROID_ABIS=arm64-v8a",
               1,
           )
           text = text.replace(
