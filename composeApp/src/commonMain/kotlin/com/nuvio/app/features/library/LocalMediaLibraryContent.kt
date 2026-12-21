@@ -109,8 +109,8 @@ internal fun LazyListScope.LocalMediaLibraryContent(
 }
 
 private fun formatLocalMediaBytes(bytes: Long): String = when {
-    bytes >= 1_073_741_824L -> "${bytes / 1_073_741_824.0.let { (it * 10).toInt() / 10.0 }} GB"
-    bytes >= 1_048_576L -> "${bytes / 1_048_576.0.let { (it * 10).toInt() / 10.0 }} MB"
-    bytes >= 1024L -> "${bytes / 1024} KB"
+    bytes >= 1_073_741_824L -> "${bytes / 1_073_741_824L} GB"
+    bytes >= 1_048_576L -> "${bytes / 1_048_576L} MB"
+    bytes >= 1024L -> "${bytes / 1024L} KB"
     else -> "$bytes B"
 }
