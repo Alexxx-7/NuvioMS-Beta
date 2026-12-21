@@ -1,0 +1,74 @@
+name: Build Telegram TDLib Android Runtime
+
+on:
+  push:
+    branches:
+      - arc-plus-development
+    paths:
+      - ".github/workflows/telegram-tdlib.yml"
+      - "native/telegram/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: telegram-tdlib-arm64
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build TDLib for Android ARM64
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      TDLIB_COMMIT: efc8bd090f5e26358dab9019714202c79ce5723e
+      ANDROID_NDK_VERSION: 23.2.8568313
+    steps:
+      - name: Check out NuvioMS
+        uses: actions/checkout@v6
+
+      - name: Check out pinned TDLib source
+        run: |
+          git clone --filter=blob:none https://github.com/tdlib/td.git tdlib-source
+          git -C tdlib-source checkout "${TDLIB_COMMIT}"
+          test "$(git -C tdlib-source rev-parse HEAD)" = "${TDLIB_COMMIT}"
+
+      - name: Configure official Android builder for this app
+        working-directory: tdlib-source/example/android
+        run: |
+          # Keep the upstream builder, but restrict output to this app's ABI and minSdk.
+          sed -i '/^ARG ANDROID_NDK_VERSION=/a ARG ANDROID_API_LEVEL=24\nARG ANDROID_ABIS=arm64-v8a' Dockerfile
+          sed -i 's@^RUN td/example/android/build-tdlib.sh.*@RUN td/example/android/build-tdlib.sh SDK "$ANDROID_NDK_VERSION" openssl "$ANDROID_STL" "$TDLIB_INTERFACE" "$ANDROID_API_LEVEL" "$ANDROID_ABIS" \&\& rm -rf td/example/android/build-*' Dockerfile
+          grep -F 'ANDROID_API_LEVEL' Dockerfile
+          grep -F 'ANDROID_ABIS' Dockerfile
+
+      - name: Build official TDLib Java JNI runtime
+        working-directory: tdlib-source/example/android
+        run: |
+          docker build \
+            --build-arg COMMIT_HASH="${TDLIB_COMMIT}" \
+            --build-arg ANDROID_NDK_VERSION="${ANDROID_NDK_VERSION}" \
+            --build-arg ANDROID_API_LEVEL=24 \
+            --build-arg ANDROID_ABIS=arm64-v8a \
+            --build-arg ANDROID_STL=c++_shared \
+            --build-arg TDLIB_INTERFACE=Java \
+            --output "type=local,dest=${RUNNER_TEMP}/tdlib-output" \
+            .
+
+      - name: Verify native runtime contents
+        run: |
+          test -s "${RUNNER_TEMP}/tdlib-output/tdlib.zip"
+          unzip -l "${RUNNER_TEMP}/tdlib-output/tdlib.zip" | grep 'arm64-v8a/libtdjni.so'
+          unzip -l "${RUNNER_TEMP}/tdlib-output/tdlib.zip" | grep 'org/drinkless/tdlib/Client.java'
+          sha256sum "${RUNNER_TEMP}/tdlib-output/tdlib.zip" | tee tdlib-runtime.sha256
+
+      - name: Upload Telegram native runtime
+        uses: actions/upload-artifact@v7
+        with:
+          name: nuvioms-telegram-tdlib-arm64
+          path: |
+            ${{ runner.temp }}/tdlib-output/tdlib.zip
+            tdlib-runtime.sha256
+          if-no-files-found: error
+          retention-days: 14
