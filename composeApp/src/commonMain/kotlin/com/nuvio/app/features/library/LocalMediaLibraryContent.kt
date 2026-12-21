@@ -19,6 +19,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -92,17 +94,14 @@ internal fun LazyListScope.LocalMediaLibraryContent(
             }
             series.seasons.forEach { season ->
                 item(key = "local-season-${series.title.lowercase()}-${season.seasonNumber}") {
-                    Text(
-                        "Season ${season.seasonNumber}",
-                        modifier = Modifier.fillMaxWidth().padding(start = 24.dp, top = 6.dp, bottom = 2.dp),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                }
-                items(season.episodes, key = { it.uri }) { entry ->
-                    LocalMediaEntryCard(
-                        entry, matches, onPreviewClick, onSaveMatch, savedMatchKeys, onPlay,
-                        showMatchCandidates = false,
+                    LocalMediaSeasonSection(
+                        seriesTitle = series.title,
+                        season = season,
+                        matches = matches,
+                        onPreviewClick = onPreviewClick,
+                        onSaveMatch = onSaveMatch,
+                        savedMatchKeys = savedMatchKeys,
+                        onPlay = onPlay,
                     )
                 }
             }
@@ -118,6 +117,59 @@ internal fun LazyListScope.LocalMediaLibraryContent(
             }
             items(grouping.unclassified, key = { it.uri }) { entry ->
                 LocalMediaEntryCard(entry, matches, onPreviewClick, onSaveMatch, savedMatchKeys, onPlay)
+            }
+        }
+    }
+}
+
+@Composable
+private fun LocalMediaSeasonSection(
+    seriesTitle: String,
+    season: LocalMediaSeasonGroup,
+    matches: Map<String, List<MetaPreview>>,
+    onPreviewClick: ((MetaPreview) -> Unit)?,
+    onSaveMatch: ((MetaPreview) -> Unit)?,
+    savedMatchKeys: Set<String>,
+    onPlay: (LocalMediaEntry) -> Unit,
+) {
+    val expanded = rememberSaveable(seriesTitle, season.seasonNumber) { mutableStateOf(true) }
+
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth()
+                .clickable { expanded.value = !expanded.value }
+                .padding(start = 24.dp, end = 18.dp, top = 8.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                if (expanded.value) "⌄" else "›",
+                color = MaterialTheme.colorScheme.primary,
+                style = MaterialTheme.typography.titleMedium,
+            )
+            Text(
+                "Season ${season.seasonNumber}",
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Text(
+                "${season.episodes.size} episodes",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        if (expanded.value) {
+            season.episodes.forEach { entry ->
+                LocalMediaEntryCard(
+                    entry = entry,
+                    matches = matches,
+                    onPreviewClick = onPreviewClick,
+                    onSaveMatch = onSaveMatch,
+                    savedMatchKeys = savedMatchKeys,
+                    onPlay = onPlay,
+                    showMatchCandidates = false,
+                )
             }
         }
     }
