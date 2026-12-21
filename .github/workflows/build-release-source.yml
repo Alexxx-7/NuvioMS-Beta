@@ -33,12 +33,13 @@ jobs:
             -o source.zip \
             https://github.com/Alexxx-7/NuvioMS-Beta/releases/download/NuvioMS-Beta/Nuvio-Beta-0.1-source.zip
           unzip -q source.zip -d source
-          PROJECT_DIR="$(find "$PWD/source" -type f -name gradlew -printf '%h\\n' | head -n 1)"
-          if [ -z "$PROJECT_DIR" ]; then
+          GRADLEW_PATH="$(find "$PWD/source" -type f -name gradlew -print -quit)"
+          if [ -z "$GRADLEW_PATH" ]; then
             echo "Could not find gradlew in the published source archive."
-            find source -maxdepth 3 -type f | head -n 80
+            find source -maxdepth 4 -type f | head -n 80
             exit 1
           fi
+          PROJECT_DIR="$(dirname "$GRADLEW_PATH")"
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
           echo "Source root: $PROJECT_DIR"
 
