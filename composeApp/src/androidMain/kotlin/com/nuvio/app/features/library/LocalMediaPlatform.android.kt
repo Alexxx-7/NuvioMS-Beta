@@ -13,6 +13,7 @@ import kotlinx.coroutines.launch
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import com.nuvio.app.features.streams.StreamSubtitle
 
 actual object LocalMediaPlatform {
     private const val preferencesName = "nuvio_local_media"
@@ -33,6 +34,39 @@ actual object LocalMediaPlatform {
             ?.edit()
             ?.putString(folderUriKey, uri.toString())
             ?.apply()
+    }
+
+    actual fun findSiblingSubtitles(videoUri: String, displayName: String): List<StreamSubtitle> {
+        val context = appContext ?: return emptyList()
+        val video = runCatching { Uri.parse(videoUri) }.getOrNull() ?: return emptyList()
+        val documentId = runCatching { DocumentsContract.getDocumentId(video) }.getOrNull() ?: return emptyList()
+        val parentId = documentId.substringBeforeLast('/', "")
+        if (parentId.isBlank()) return emptyList()
+        val baseName = displayName.substringBeforeLast('.', displayName).trim()
+        if (baseName.isBlank()) return emptyList()
+        val childrenUri = runCatching { DocumentsContract.buildChildDocumentsUriUsingTree(video, parentId) }.getOrNull() ?: return emptyList()
+        val projection = arrayOf(
+            DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+            DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+        )
+        return runCatching {
+            context.contentResolver.query(childrenUri, projection, null, null, null)?.use { cursor ->
+                buildList {
+                    val idIndex = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
+                    val nameIndex = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
+                    while (cursor.moveToNext()) {
+                        val name = cursor.getString(nameIndex).orEmpty()
+                        if (name.substringBeforeLast('.', name).equals(baseName, ignoreCase = true) &&
+                            name.substringAfterLast('.', "").equals("srt", ignoreCase = true)
+                        ) {
+                            val id = cursor.getString(idIndex)
+                            val subtitleUri = DocumentsContract.buildDocumentUriUsingTree(video, id).toString()
+                            add(StreamSubtitle(url = subtitleUri, language = "und", name = name))
+                        }
+                    }
+                }
+            }.orEmpty()
+        }.getOrDefault(emptyList())
     }
 
     actual suspend fun scanSavedFolder(): LocalMediaScanResult? = withContext(Dispatchers.IO) {
