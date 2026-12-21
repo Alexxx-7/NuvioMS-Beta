@@ -26,6 +26,7 @@ import kotlinx.coroutines.sync.withPermit
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import io.ktor.http.encodeURLParameter
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.getString
 
@@ -1194,6 +1195,72 @@ object TmdbMetadataService {
         merged
     }
 
+    /**
+     * Searches TMDB for a local filename hint. Results are ranked by normalized
+     * title and year, but callers should keep multiple close matches selectable.
+     */
+    suspend fun searchLocalMedia(
+        title: String,
+        year: Int?,
+        isEpisode: Boolean,
+    ): List<MetaPreview> = withContext(Dispatchers.Default) {
+        val queryText = title.trim()
+        if (queryText.isBlank()) return@withContext emptyList()
+        val settings = TmdbSettingsRepository.snapshot()
+        if (!settings.enabled || TmdbSettingsRepository.effectiveApiKey().isBlank()) {
+            return@withContext emptyList()
+        }
+        val mediaType = if (isEpisode) "tv" else "movie"
+        val language = normalizeTmdbLanguage(settings.language)
+        val cacheKey = "local-search:${mediaType}:${language}:${year ?: 0}:${normalizeLocalMatchTitle(queryText)}"
+        localMediaSearchCache[cacheKey]?.let { return@withContext it }
+
+        val response = fetch<TmdbLocalSearchResponse>(
+            endpoint = "search/$mediaType",
+            query = buildMap {
+                put("query", queryText.encodeURLParameter())
+                put("include_adult", "false")
+                put("language", language)
+                year?.let { put(if (isEpisode) "first_air_date_year" else "year", it.toString()) }
+            },
+        ) ?: return@withContext emptyList()
+
+        val results = response.results.mapNotNull { item ->
+            val name = (item.title ?: item.name ?: item.originalTitle ?: item.originalName)
+                ?.trim()?.takeIf(String::isNotBlank) ?: return@mapNotNull null
+            val poster = buildImageUrl(item.posterPath, "w500")
+                ?: buildImageUrl(item.backdropPath, "w780")
+                ?: return@mapNotNull null
+            val releaseDate = item.releaseDate ?: item.firstAirDate
+            MetaPreview(
+                id = "tmdb:${item.id}",
+                type = if (isEpisode) "series" else "movie",
+                name = name,
+                poster = poster,
+                banner = buildImageUrl(item.backdropPath, "w780"),
+                description = item.overview?.takeIf(String::isNotBlank),
+                releaseInfo = releaseDate?.take(4),
+                rawReleaseDate = releaseDate,
+                popularity = item.popularity,
+                voteCount = item.voteCount,
+            )
+        }.distinctBy { it.id }.sortedWith(
+            compareByDescending<MetaPreview> {
+                normalizeLocalMatchTitle(it.name) == normalizeLocalMatchTitle(queryText)
+            }.thenByDescending {
+                year != null && it.releaseInfo?.toIntOrNull() == year
+            }.thenByDescending { it.popularity ?: 0.0 },
+        )
+        localMediaSearchCache[cacheKey] = results
+        if (localMediaSearchCache.size > 128) localMediaSearchCache.remove(localMediaSearchCache.keys.first())
+        results
+    }
+
+    private val localMediaSearchCache = linkedMapOf<String, List<MetaPreview>>()
+
+    private fun normalizeLocalMatchTitle(value: String): String =
+        value.lowercase().filter(Char::isLetterOrDigit)
+
     private suspend inline fun <reified T> fetch(
         endpoint: String,
         query: Map<String, String> = emptyMap(),
@@ -2238,6 +2305,27 @@ private data class TmdbNetworkDetailsResponse(
     val homepage: String? = null,
     @SerialName("logo_path") val logoPath: String? = null,
     @SerialName("origin_country") val originCountry: String? = null,
+)
+
+@Serializable
+private data class TmdbLocalSearchResponse(
+    val results: List<TmdbLocalSearchResult> = emptyList(),
+)
+
+@Serializable
+private data class TmdbLocalSearchResult(
+    val id: Int,
+    val title: String? = null,
+    val name: String? = null,
+    @SerialName("original_title") val originalTitle: String? = null,
+    @SerialName("original_name") val originalName: String? = null,
+    @SerialName("poster_path") val posterPath: String? = null,
+    @SerialName("backdrop_path") val backdropPath: String? = null,
+    val overview: String? = null,
+    @SerialName("release_date") val releaseDate: String? = null,
+    @SerialName("first_air_date") val firstAirDate: String? = null,
+    val popularity: Double? = null,
+    @SerialName("vote_count") val voteCount: Int? = null,
 )
 
 @Serializable
