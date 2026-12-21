@@ -8,6 +8,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -131,6 +133,7 @@ actual fun LocalMediaFolderPicker(
 ) {
     val context = LocalContext.current
     val callback = remember(onScanResult, onError) { onScanResult to onError }
+    val scope = rememberCoroutineScope()
     val launcher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocumentTree(),
     ) { uri ->
@@ -142,12 +145,10 @@ actual fun LocalMediaFolderPicker(
                 )
                 LocalMediaPlatform.rememberTreeUri(uri)
             }.onFailure { callback.second(it.message ?: "Folder access could not be saved") }
-            kotlinx.coroutines.MainScope().let { scope ->
-                scope.launch {
-                    val result = LocalMediaPlatform.scanTree(context, uri)
-                    if (result != null) callback.first(result)
-                    else callback.second("The selected folder could not be scanned")
-                }
+            scope.launch {
+                val result = LocalMediaPlatform.scanTree(context, uri)
+                if (result != null) callback.first(result)
+                else callback.second("The selected folder could not be scanned")
             }
         }
     }
