@@ -16,6 +16,7 @@ import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -39,6 +40,8 @@ internal fun LazyListScope.LocalMediaLibraryContent(
     onPreviewClick: ((MetaPreview) -> Unit)? = null,
     onSaveMatch: ((MetaPreview) -> Unit)? = null,
     savedMatchKeys: Set<String> = emptySet(),
+    searchQuery: String = "",
+    onSearchQueryChange: (String) -> Unit = {},
     onPlay: (LocalMediaEntry) -> Unit,
 ) {
     item(key = "local-media-toolbar") {
@@ -64,17 +67,34 @@ internal fun LazyListScope.LocalMediaLibraryContent(
                 }
             }
             LocalMediaFolderPicker(onScanResult = onScanResult, onError = onError)
+            OutlinedTextField(
+                value = searchQuery,
+                onValueChange = onSearchQueryChange,
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                label = { Text("Search local videos") },
+                placeholder = { Text("Search movies, series or episodes") },
+            )
             if (!error.isNullOrBlank()) {
                 Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
             }
         }
     }
 
-    val entries = result?.entries.orEmpty()
+    val allEntries = result?.entries.orEmpty()
+    val normalizedQuery = searchQuery.trim().lowercase()
+    val entries = if (normalizedQuery.isEmpty()) allEntries else allEntries.filter { entry ->
+        entry.displayName.lowercase().contains(normalizedQuery) ||
+            entry.hint?.title?.lowercase()?.contains(normalizedQuery) == true
+    }
     if (entries.isEmpty()) {
         item(key = "local-media-empty") {
             Text(
-                if (result == null) "No folder selected yet." else "No video files found in this folder.",
+                when {
+                    result == null -> "No folder selected yet."
+                    allEntries.isEmpty() -> "No video files found in this folder."
+                    else -> "No local videos match your search."
+                },
                 modifier = Modifier.fillMaxWidth().padding(24.dp),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodyMedium,
