@@ -6,7 +6,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Movie
@@ -23,6 +25,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.nuvio.app.features.home.MetaPreview
+import com.nuvio.app.features.home.components.HomePosterCard
 
 internal fun LazyListScope.LocalMediaLibraryContent(
     result: LocalMediaScanResult?,
@@ -166,32 +169,47 @@ private fun LocalMediaEntryCard(
             val matchKey = hint?.let {
                 "${it.title.lowercase()}|${it.year ?: 0}|${if (it.isEpisode) "tv" else "movie"}"
             }
-            matchKey?.let(matches::get).orEmpty().forEach { candidate ->
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(start = 30.dp, top = 8.dp)
-                        .clickable(enabled = onPreviewClick != null) { onPreviewClick?.invoke(candidate) },
-                    verticalAlignment = Alignment.CenterVertically,
+            val candidates = matchKey?.let(matches::get).orEmpty()
+            if (candidates.isNotEmpty()) {
+                LazyRow(
+                    modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    val confidence = localMediaMatchConfidence(
-                        sourceTitle = hint?.title.orEmpty(),
-                        sourceYear = hint?.year,
-                        candidateTitle = candidate.name,
-                        candidateYear = candidate.releaseInfo?.toIntOrNull(),
-                    )
-                    Text(
-                        text = "TMDB match: ${candidate.name}" +
-                            (candidate.releaseInfo?.let { " ($it)" } ?: "") +
-                            " · ${confidence.label}",
-                        modifier = Modifier.weight(1f),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.primary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text("Details", modifier = Modifier.clickable(enabled = onPreviewClick != null) { onPreviewClick?.invoke(candidate) }, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
-                        val isSaved = "${candidate.type}|${candidate.id}" in savedMatchKeys
-                        Text(if (isSaved) "In Library" else "Add to Library", modifier = Modifier.clickable(enabled = !isSaved && onSaveMatch != null) { onSaveMatch?.invoke(candidate) }, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
+                    items(candidates, key = { "\${it.type}|\${it.id}" }) { candidate ->
+                        val confidence = localMediaMatchConfidence(
+                            sourceTitle = hint?.title.orEmpty(),
+                            sourceYear = hint?.year,
+                            candidateTitle = candidate.name,
+                            candidateYear = candidate.releaseInfo?.toIntOrNull(),
+                        )
+                        val isSaved = "\${candidate.type}|\${candidate.id}" in savedMatchKeys
+                        Column(
+                            modifier = Modifier.width(112.dp),
+                            verticalArrangement = Arrangement.spacedBy(5.dp),
+                        ) {
+                            HomePosterCard(
+                                item = candidate,
+                                modifier = Modifier.fillMaxWidth(),
+                                isInLibrary = isSaved,
+                                onClick = { onPreviewClick?.invoke(candidate) },
+                            )
+                            Text(
+                                confidence.label,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                if (isSaved) "In Library" else "Add to Library",
+                                modifier = Modifier.clickable(enabled = !isSaved && onSaveMatch != null) {
+                                    onSaveMatch?.invoke(candidate)
+                                },
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                        }
                     }
                 }
             }
