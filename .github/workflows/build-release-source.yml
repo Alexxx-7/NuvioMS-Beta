@@ -55,6 +55,25 @@ jobs:
             https://raw.githubusercontent.com/Alexxx-7/NuvioMS-Beta/NuvioMS-Beta/composeApp/src/androidFull/kotlin/com/nuvio/app/core/build/AppFeaturePolicy.android.kt
           echo "Restored feature policy files:"
           sha256sum "$POLICY_DIR/AppFeaturePolicy.kt" "$ANDROID_POLICY_DIR/AppFeaturePolicy.android.kt"
+          # Keep the debug beta APK compatible with the target ARM64 tablet while
+          # excluding unused emulator/32-bit native binaries to reduce download size.
+          ANDROID_BUILD_FILE="$PROJECT_DIR/androidApp/build.gradle.kts"
+          python3 - "$ANDROID_BUILD_FILE" <<'PY'
+          import pathlib, sys
+          p = pathlib.Path(sys.argv[1])
+          s = p.read_text()
+          needle = '    defaultConfig {'
+          replacement = '''    defaultConfig {
+                  ndk {
+                      abiFilters += setOf("arm64-v8a")
+                  }'''
+          if 'abiFilters += setOf("arm64-v8a")' not in s:
+              if needle not in s:
+                  raise SystemExit("Could not locate defaultConfig to apply ARM64 APK size optimization")
+              s = s.replace(needle, replacement, 1)
+              p.write_text(s)
+          print("Configured ARM64-only beta APK")
+          PY
           echo "Checking feature policy source in the published ZIP:"
           POLICY_FILE="$PROJECT_DIR/composeApp/src/commonMain/kotlin/com/nuvio/app/core/build/AppFeaturePolicy.kt"
           if [ -f "$POLICY_FILE" ]; then
