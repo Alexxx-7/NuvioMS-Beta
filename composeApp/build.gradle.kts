@@ -632,3 +632,8 @@ composeCompiler {
         reportsDestination = layout.buildDirectory.dir("compose_reports")
     }
 }
+
+
+compose.resources {
+    packageOfResClass = "nuvio.composeapp.generated.resources"
+}
