@@ -110,6 +110,7 @@ fun LibraryScreen(
     onPosterLongClick: ((LibraryItem, LibrarySection) -> Unit)? = null,
     onSectionViewAllClick: ((LibrarySection, LibrarySortOption) -> Unit)? = null,
     onCloudFilePlay: ((CloudLibraryItem, CloudLibraryFile) -> Unit)? = null,
+    onLocalMediaPlay: ((LocalMediaEntry) -> Unit)? = null,
     onConnectCloudClick: (() -> Unit)? = null,
     onCatalogClick: ((HomeCatalogSection) -> Unit)? = null,
     onPreviewClick: ((MetaPreview) -> Unit)? = null,
@@ -158,6 +159,9 @@ fun LibraryScreen(
             ?: LibraryViewMode.Saved
     }
     var serverShelves by remember { mutableStateOf<List<LibraryServerShelf>?>(null) }
+    var localMediaResult by remember { mutableStateOf<LocalMediaScanResult?>(null) }
+    var localMediaError by remember { mutableStateOf<String?>(null) }
+    var localMediaRefresh by remember { mutableStateOf(0) }
     var serverShelvesRequest by remember { mutableStateOf(0) }
     var selectedProviderId by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedTypeName by rememberSaveable { mutableStateOf<String?>(null) }
@@ -287,6 +291,12 @@ fun LibraryScreen(
     LaunchedEffect(sourceMode, serversUiState.revision, serverShelvesRequest) {
         if (sourceMode == LibraryViewMode.Servers) serverShelves = loadServerShelves()
     }
+    LaunchedEffect(sourceMode, localMediaRefresh) {
+        if (sourceMode == LibraryViewMode.LocalMedia) {
+            localMediaError = null
+            localMediaResult = LocalMediaPlatform.scanSavedFolder()
+        }
+    }
 
     ScreenActivityEffect(sourceMode, cloudSettings.cloudLibraryEnabled, cloudSettings.providerApiKeys) { screenActive ->
         if (screenActive && sourceMode == LibraryViewMode.Cloud) {
@@ -402,6 +412,7 @@ fun LibraryScreen(
                                 sourceModeName = mode.name
                             },
                             onDownloadsClick = onDownloadsClick,
+                            onLocalMediaSelected = { mode -> sourceModeName = mode.name },
                             modifier = Modifier.padding(horizontal = 16.dp),
                         )
                         Spacer(modifier = Modifier.height(6.dp))
@@ -409,7 +420,16 @@ fun LibraryScreen(
                 }
             }
 
-            if (sourceMode == LibraryViewMode.Cloud) {
+            if (sourceMode == LibraryViewMode.LocalMedia) {
+                LocalMediaLibraryContent(
+                    result = localMediaResult,
+                    error = localMediaError,
+                    onScanResult = { localMediaResult = it; localMediaError = null },
+                    onError = { localMediaError = it },
+                    onRefresh = { localMediaRefresh++ },
+                    onPlay = { onLocalMediaPlay?.invoke(it) },
+                )
+            } else if (sourceMode == LibraryViewMode.Cloud) {
                 cloudLibraryContent(
                     uiState = cloudUiState,
                     selectedProviderId = selectedProviderId,
@@ -765,6 +785,7 @@ private fun LibrarySourceSwitch(
     showServers: Boolean,
     onModeSelected: (LibraryViewMode) -> Unit,
     onDownloadsClick: (() -> Unit)?,
+    onLocalMediaSelected: (LibraryViewMode) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Row(
@@ -780,6 +801,11 @@ private fun LibrarySourceSwitch(
             label = stringResource(Res.string.library_source_cloud),
             selected = selectedMode == LibraryViewMode.Cloud,
             onClick = { onModeSelected(LibraryViewMode.Cloud) },
+        )
+        LibraryChip(
+            label = "Local Media",
+            selected = selectedMode == LibraryViewMode.LocalMedia,
+            onClick = { onLocalMediaSelected(LibraryViewMode.LocalMedia) },
         )
         if (onDownloadsClick != null) {
             LibraryChip(
@@ -1259,6 +1285,7 @@ private enum class LibraryViewMode {
     Saved,
     Cloud,
     Servers,
+    LocalMedia,
 }
 
 private fun LazyListScope.librarySections(
