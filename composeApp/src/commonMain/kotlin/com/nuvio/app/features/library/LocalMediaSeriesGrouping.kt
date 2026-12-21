@@ -25,7 +25,8 @@ fun groupLocalMediaEntries(entries: List<LocalMediaEntry>): LocalMediaGrouping {
 
     val series = seriesEntries
         .groupBy { it.hint!!.title.trim() }
-        .toSortedMap(String.CASE_INSENSITIVE_ORDER)
+        .entries
+        .sortedBy { it.key.lowercase() }
         .map { (title, episodes) ->
             val seasons = episodes
                 .groupBy { it.hint!!.season!! }
