@@ -393,9 +393,6 @@ fun LibraryScreen(
                                         )
                                     }
                                 }
-                                if (onDownloadsClick != null) {
-                                    LibraryDownloadsButton(onClick = onDownloadsClick)
-                                }
                             },
                         )
                         LibrarySourceSwitch(
@@ -404,6 +401,7 @@ fun LibraryScreen(
                             onModeSelected = { mode ->
                                 sourceModeName = mode.name
                             },
+                            onDownloadsClick = onDownloadsClick,
                             modifier = Modifier.padding(horizontal = 16.dp),
                         )
                         Spacer(modifier = Modifier.height(6.dp))
@@ -766,6 +764,7 @@ private fun LibrarySourceSwitch(
     selectedMode: LibraryViewMode,
     showServers: Boolean,
     onModeSelected: (LibraryViewMode) -> Unit,
+    onDownloadsClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     Row(
@@ -782,6 +781,13 @@ private fun LibrarySourceSwitch(
             selected = selectedMode == LibraryViewMode.Cloud,
             onClick = { onModeSelected(LibraryViewMode.Cloud) },
         )
+        if (onDownloadsClick != null) {
+            LibraryChip(
+                label = stringResource(Res.string.compose_settings_root_downloads_title),
+                selected = false,
+                onClick = onDownloadsClick,
+            )
+        }
         if (showServers) {
             LibraryChip(
                 label = stringResource(Res.string.library_source_servers),
