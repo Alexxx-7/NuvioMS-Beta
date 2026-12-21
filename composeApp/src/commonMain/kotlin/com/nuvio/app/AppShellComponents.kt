@@ -17,6 +17,7 @@ import com.nuvio.app.features.home.HomeCatalogSection
 import com.nuvio.app.features.home.HomeScreen
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.library.LibraryItem
+import com.nuvio.app.features.library.LocalMediaEntry
 import com.nuvio.app.features.library.LibraryScreen
 import com.nuvio.app.features.library.LibrarySection
 import com.nuvio.app.features.library.LibrarySortOption
@@ -73,6 +74,7 @@ internal data class AppTabActions(
     val onLibraryPosterLongClick: ((LibraryItem, LibrarySection) -> Unit)? = null,
     val onLibrarySectionViewAllClick: ((LibrarySection, LibrarySortOption) -> Unit)? = null,
     val onCloudFilePlay: ((CloudLibraryItem, CloudLibraryFile) -> Unit)? = null,
+    val onLocalMediaPlay: ((LocalMediaEntry) -> Unit)? = null,
     val onConnectCloudClick: (() -> Unit)? = null,
     val onDownloadsClick: () -> Unit = {},
     val onCalendarClick: () -> Unit = {},
@@ -150,6 +152,7 @@ internal fun AppTabHost(
                     onPosterLongClick = actions.onLibraryPosterLongClick,
                     onSectionViewAllClick = actions.onLibrarySectionViewAllClick,
                     onCloudFilePlay = actions.onCloudFilePlay,
+                    onLocalMediaPlay = actions.onLocalMediaPlay,
                     onConnectCloudClick = actions.onConnectCloudClick,
                     onCatalogClick = actions.onCatalogClick,
                     onPreviewClick = actions.onPosterClick,
