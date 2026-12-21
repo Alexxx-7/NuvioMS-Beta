@@ -16,7 +16,8 @@ data class LocalMediaFilenameHint(
 
 object LocalMediaFilenameParser {
     private val episodePatterns = listOf(
-        Regex("""(?i)^(.*?)[ ._ -]+S(\d{1,2})E(\d{1,3})(?:E\d{1,3})?.*$"""),
+        Regex("""(?i)^(.*?)[ ._ -]+S(\d{1,2})[ ._-]*E(\d{1,3})(?:E\d{1,3})?.*$"""),
+        Regex("""(?i)^(.*?)[ ._ -]+Season[ ._-]*(\d{1,2})[ ._-]+Episode[ ._-]*(\d{1,3}).*$"""),
         Regex("""(?i)^(.*?)[ ._ -]+(\d{1,2})x(\d{1,3})(?:x\d{1,3})?.*$"""),
     )
     private val yearPattern = Regex("""(19\d{2}|20\d{2})""")
