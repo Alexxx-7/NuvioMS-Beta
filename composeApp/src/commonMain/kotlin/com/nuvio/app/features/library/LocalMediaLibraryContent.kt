@@ -175,14 +175,14 @@ private fun LocalMediaEntryCard(
                     modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    items(candidates, key = { "\${it.type}|\${it.id}" }) { candidate ->
+                    items(candidates, key = { "${it.type}|${it.id}" }) { candidate ->
                         val confidence = localMediaMatchConfidence(
                             sourceTitle = hint?.title.orEmpty(),
                             sourceYear = hint?.year,
                             candidateTitle = candidate.name,
                             candidateYear = candidate.releaseInfo?.toIntOrNull(),
                         )
-                        val isSaved = "\${candidate.type}|\${candidate.id}" in savedMatchKeys
+                        val isSaved = "${candidate.type}|${candidate.id}" in savedMatchKeys
                         Column(
                             modifier = Modifier.width(112.dp),
                             verticalArrangement = Arrangement.spacedBy(5.dp),
