@@ -82,17 +82,13 @@ internal fun LazyListScope.LocalMediaLibraryContent(
         val grouping = groupLocalMediaEntries(entries)
         grouping.series.forEach { series ->
             item(key = "local-series-${series.title.lowercase()}") {
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 4.dp),
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
-                ) {
-                    Text(series.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                    Text(
-                        "${series.seasons.size} seasons · ${series.seasons.sumOf { it.episodes.size }} episodes",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+                LocalMediaSeriesHeader(
+                    series = series,
+                    matches = matches,
+                    onPreviewClick = onPreviewClick,
+                    onSaveMatch = onSaveMatch,
+                    savedMatchKeys = savedMatchKeys,
+                )
             }
             series.seasons.forEach { season ->
                 item(key = "local-season-${series.title.lowercase()}-${season.seasonNumber}") {
@@ -104,7 +100,10 @@ internal fun LazyListScope.LocalMediaLibraryContent(
                     )
                 }
                 items(season.episodes, key = { it.uri }) { entry ->
-                    LocalMediaEntryCard(entry, matches, onPreviewClick, onSaveMatch, savedMatchKeys, onPlay)
+                    LocalMediaEntryCard(
+                        entry, matches, onPreviewClick, onSaveMatch, savedMatchKeys, onPlay,
+                        showMatchCandidates = false,
+                    )
                 }
             }
         }
@@ -125,6 +124,76 @@ internal fun LazyListScope.LocalMediaLibraryContent(
 }
 
 @Composable
+private fun LocalMediaSeriesHeader(
+    series: LocalMediaSeriesGroup,
+    matches: Map<String, List<MetaPreview>>,
+    onPreviewClick: ((MetaPreview) -> Unit)?,
+    onSaveMatch: ((MetaPreview) -> Unit)?,
+    savedMatchKeys: Set<String>,
+) {
+    val firstHint = series.seasons.firstOrNull()?.episodes?.firstOrNull()?.hint
+    val matchKey = firstHint?.let {
+        "${it.title.lowercase()}|${it.year ?: 0}|tv"
+    }
+    val candidates = matchKey?.let(matches::get).orEmpty()
+
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Text(series.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+        Text(
+            "${series.seasons.size} seasons · ${series.seasons.sumOf { it.episodes.size }} episodes",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        if (candidates.isNotEmpty()) {
+            LazyRow(
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                items(candidates, key = { "series-match-${it.type}|${it.id}" }) { candidate ->
+                    val confidence = localMediaMatchConfidence(
+                        sourceTitle = series.title,
+                        sourceYear = firstHint?.year,
+                        candidateTitle = candidate.name,
+                        candidateYear = candidate.releaseInfo?.toIntOrNull(),
+                    )
+                    val isSaved = "${candidate.type}|${candidate.id}" in savedMatchKeys
+                    Column(
+                        modifier = Modifier.width(112.dp),
+                        verticalArrangement = Arrangement.spacedBy(5.dp),
+                    ) {
+                        HomePosterCard(
+                            item = candidate,
+                            modifier = Modifier.fillMaxWidth(),
+                            isInLibrary = isSaved,
+                            onClick = { onPreviewClick?.invoke(candidate) },
+                        )
+                        Text(
+                            confidence.label,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            if (isSaved) "In Library" else "Add to Library",
+                            modifier = Modifier.clickable(enabled = !isSaved && onSaveMatch != null) {
+                                onSaveMatch?.invoke(candidate)
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun LocalMediaEntryCard(
     entry: LocalMediaEntry,
     matches: Map<String, List<MetaPreview>>,
@@ -132,6 +201,7 @@ private fun LocalMediaEntryCard(
     onSaveMatch: ((MetaPreview) -> Unit)?,
     savedMatchKeys: Set<String>,
     onPlay: (LocalMediaEntry) -> Unit,
+    showMatchCandidates: Boolean = true,
 ) {
     Surface(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
@@ -170,7 +240,7 @@ private fun LocalMediaEntryCard(
                 "${it.title.lowercase()}|${it.year ?: 0}|${if (it.isEpisode) "tv" else "movie"}"
             }
             val candidates = matchKey?.let(matches::get).orEmpty()
-            if (candidates.isNotEmpty()) {
+            if (showMatchCandidates && candidates.isNotEmpty()) {
                 LazyRow(
                     modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
