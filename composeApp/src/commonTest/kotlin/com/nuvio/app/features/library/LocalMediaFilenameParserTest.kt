@@ -34,6 +34,19 @@ class LocalMediaFilenameParserTest {
     }
 
     @Test
+    fun parsesSeasonEpisodeWithSeparatorsAndWords() {
+        val separated = assertNotNull(LocalMediaFilenameParser.parse("Dark.S01.E02.1080p.WEB-DL.mkv"))
+        assertEquals("Dark", separated.title)
+        assertEquals(1, separated.season)
+        assertEquals(2, separated.episode)
+
+        val words = assertNotNull(LocalMediaFilenameParser.parse("The Last of Us Season 1 Episode 2.mkv"))
+        assertEquals("The Last of Us", words.title)
+        assertEquals(1, words.season)
+        assertEquals(2, words.episode)
+    }
+
+    @Test
     fun rejectsEmptyNames() {
         assertNull(LocalMediaFilenameParser.parse(""))
         assertNull(LocalMediaFilenameParser.parse(".mkv"))
