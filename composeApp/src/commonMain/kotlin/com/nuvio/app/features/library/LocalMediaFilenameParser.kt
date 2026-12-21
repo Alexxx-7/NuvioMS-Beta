@@ -19,12 +19,13 @@ object LocalMediaFilenameParser {
         Regex("""(?i)^(.*?)[ ._ -]+S(\d{1,2})E(\d{1,3})(?:E\d{1,3})?.*$"""),
         Regex("""(?i)^(.*?)[ ._ -]+(\d{1,2})x(\d{1,3})(?:x\d{1,3})?.*$"""),
     )
-    private val yearPattern = Regex("""(?<!\\d)(19\\d{2}|20\\d{2})(?!\\d)""")
+    private val yearPattern = Regex("""(19\d{2}|20\d{2})""")
     private val releaseNoise = Regex(
         """(?i)\b(2160p|1080p|720p|480p|4k|8k|uhd|hdr10?|dv|web[- .]?dl|webrip|bluray|brrip|hdtv|x264|x265|h264|h265|hevc|av1|aac|dts|proper|repack|extended|unrated|limited|yify|rarbg)\b""",
     )
     private val separators = Regex("""[._]+""")
     private val whitespace = Regex("""\s+""")
+    private val bracketedNoise = Regex("""\[[^]]*]|\([^)]*\)""")
 
     fun parse(fileName: String): LocalMediaFilenameHint? {
         val withoutExtension = fileName.substringBeforeLast('.', fileName).trim()
@@ -56,7 +57,7 @@ object LocalMediaFilenameParser {
     private fun normalizeTitle(value: String): String =
         value.replace(separators, " ")
             .replace(releaseNoise, " ")
-            .replace(Regex("""\[[^]]*]|\([^)]*\)"""), " ")
+            .replace(bracketedNoise, " ")
             .replace(Regex("""[- ]+$"""), "")
             .replace(whitespace, " ")
             .trim()
