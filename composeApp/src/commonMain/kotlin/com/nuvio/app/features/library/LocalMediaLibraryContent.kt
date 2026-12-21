@@ -32,6 +32,7 @@ internal fun LazyListScope.LocalMediaLibraryContent(
     matches: Map<String, List<MetaPreview>> = emptyMap(),
     onPreviewClick: ((MetaPreview) -> Unit)? = null,
     onSaveMatch: ((MetaPreview) -> Unit)? = null,
+    savedMatchKeys: Set<String> = emptySet(),
     onPlay: (LocalMediaEntry) -> Unit,
 ) {
     item(key = "local-media-toolbar") {
@@ -128,7 +129,8 @@ internal fun LazyListScope.LocalMediaLibraryContent(
                             )
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Text("Details", modifier = Modifier.clickable(enabled = onPreviewClick != null) { onPreviewClick?.invoke(candidate) }, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
-                                Text("Add to Library", modifier = Modifier.clickable(enabled = onSaveMatch != null) { onSaveMatch?.invoke(candidate) }, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
+                                val isSaved = "${candidate.type}|${candidate.id}" in savedMatchKeys
+                                Text(if (isSaved) "In Library" else "Add to Library", modifier = Modifier.clickable(enabled = !isSaved && onSaveMatch != null) { onSaveMatch?.invoke(candidate) }, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
                             }
                         }
                     }
