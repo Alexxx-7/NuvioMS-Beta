@@ -99,6 +99,11 @@ import com.nuvio.app.core.poster.CustomPosterUrlRepository
 import com.nuvio.app.core.poster.withCustomPosterUrl
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
@@ -307,10 +312,16 @@ fun LibraryScreen(
             val hint = entry.hint ?: return@mapNotNull null
             Triple(hint.title, hint.year, hint.isEpisode)
         }.distinct()
-        val matches = linkedMapOf<String, List<MetaPreview>>()
-        uniqueHints.forEach { (title, year, isEpisode) ->
-            val key = "${title.lowercase()}|${year ?: 0}|${if (isEpisode) "tv" else "movie"}"
-            matches[key] = TmdbMetadataService.searchLocalMedia(title, year, isEpisode).take(6)
+        val requestLimit = Semaphore(4)
+        val matches = coroutineScope {
+            uniqueHints.map { (title, year, isEpisode) ->
+                async {
+                    requestLimit.withPermit {
+                        val key = "${title.lowercase()}|${year ?: 0}|${if (isEpisode) "tv" else "movie"}"
+                        key to TmdbMetadataService.searchLocalMedia(title, year, isEpisode).take(6)
+                    }
+                }
+            }.awaitAll().toMap()
         }
         localMediaMatches = matches
     }
