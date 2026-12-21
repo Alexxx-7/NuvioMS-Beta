@@ -1236,10 +1236,23 @@ private fun ExoPlayerSurface(
                     if (sidecarController.canAttachAddonSubtitleViaSidecar(url, useLibass)) {
                         Log.d(TAG, "setSubtitleUri: using buffer-preserving sidecar for url=${url.redactedForLogs()}")
                         val headers = externalSubtitles.firstOrNull { it.url == url }?.headers.orEmpty()
+                        val subtitleUri = Uri.parse(url)
+                        val localSubtitleLoader: (suspend () -> String)? =
+                            if (subtitleUri.scheme.equals("content", ignoreCase = true)) {
+                                {
+                                    withContext(Dispatchers.IO) {
+                                        context.contentResolver.openInputStream(subtitleUri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
+                                            ?: error("Unable to open local subtitle")
+                                    }
+                                }
+                            } else {
+                                null
+                            }
                         val attached = sidecarController.startSidecarAddonSubtitle(
                             url = url,
                             headers = headers,
                             useLibass = useLibass,
+                            rawBodyLoader = localSubtitleLoader,
                         )
                         if (attached) {
                             attachedAddonSubtitleConfig = null
