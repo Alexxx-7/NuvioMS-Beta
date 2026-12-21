@@ -61,7 +61,7 @@ actual object LocalMediaPlatform {
                         val normalizedBase = baseName.lowercase()
                         val isSiblingSubtitle = normalizedStem == normalizedBase ||
                             normalizedStem.startsWith("$normalizedBase.") ||
-                            normalizedStem.startsWith("$normalizedBase_") ||
+                            normalizedStem.startsWith("${normalizedBase}_") ||
                             normalizedStem.startsWith("$normalizedBase-")
                         if (isSiblingSubtitle &&
                             name.substringAfterLast('.', "").equals("srt", ignoreCase = true)
