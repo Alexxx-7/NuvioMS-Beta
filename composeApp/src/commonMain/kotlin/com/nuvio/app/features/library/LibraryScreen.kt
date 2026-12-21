@@ -88,6 +88,7 @@ import com.nuvio.app.features.home.components.HomeEmptyStateCard
 import com.nuvio.app.features.servers.ServerRepository
 import com.nuvio.app.features.home.components.HomePosterCard
 import com.nuvio.app.features.home.components.HomeSkeletonRow
+import com.nuvio.app.features.tmdb.TmdbMetadataService
 import com.nuvio.app.features.home.components.posterGridColumnCountForWidth
 import com.nuvio.app.features.profiles.ProfileRepository
 import com.nuvio.app.features.tracking.TrackingRefreshIntent
@@ -160,6 +161,7 @@ fun LibraryScreen(
     }
     var serverShelves by remember { mutableStateOf<List<LibraryServerShelf>?>(null) }
     var localMediaResult by remember { mutableStateOf<LocalMediaScanResult?>(null) }
+    var localMediaMatches by remember { mutableStateOf<Map<String, List<MetaPreview>>>(emptyMap()) }
     var localMediaError by remember { mutableStateOf<String?>(null) }
     var localMediaRefresh by remember { mutableStateOf(0) }
     var serverShelvesRequest by remember { mutableStateOf(0) }
@@ -298,6 +300,21 @@ fun LibraryScreen(
         }
     }
 
+    LaunchedEffect(localMediaResult) {
+        val entries = localMediaResult?.entries.orEmpty()
+        localMediaMatches = emptyMap()
+        val uniqueHints = entries.mapNotNull { entry ->
+            val hint = entry.hint ?: return@mapNotNull null
+            Triple(hint.title, hint.year, hint.isEpisode)
+        }.distinct()
+        val matches = linkedMapOf<String, List<MetaPreview>>()
+        uniqueHints.forEach { (title, year, isEpisode) ->
+            val key = "${title.lowercase()}|${year ?: 0}|${if (isEpisode) "tv" else "movie"}"
+            matches[key] = TmdbMetadataService.searchLocalMedia(title, year, isEpisode).take(6)
+        }
+        localMediaMatches = matches
+    }
+
     ScreenActivityEffect(sourceMode, cloudSettings.cloudLibraryEnabled, cloudSettings.providerApiKeys) { screenActive ->
         if (screenActive && sourceMode == LibraryViewMode.Cloud) {
             CloudLibraryRepository.ensureLoaded()
@@ -427,6 +444,8 @@ fun LibraryScreen(
                     onScanResult = { localMediaResult = it; localMediaError = null },
                     onError = { localMediaError = it },
                     onRefresh = { localMediaRefresh++ },
+                    matches = localMediaMatches,
+                    onPreviewClick = onPreviewClick,
                     onPlay = { onLocalMediaPlay?.invoke(it) },
                 )
             } else if (sourceMode == LibraryViewMode.Cloud) {
