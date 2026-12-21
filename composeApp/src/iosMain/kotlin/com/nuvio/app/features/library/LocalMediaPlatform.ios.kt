@@ -1,9 +1,11 @@
 package com.nuvio.app.features.library
 
 import androidx.compose.runtime.Composable
+import com.nuvio.app.features.streams.StreamSubtitle
 
 internal actual object LocalMediaPlatform {
     actual suspend fun scanSavedFolder(): LocalMediaScanResult? = null
+    actual fun findSiblingSubtitles(videoUri: String, displayName: String): List<StreamSubtitle> = emptyList()
 }
 
 @Composable
