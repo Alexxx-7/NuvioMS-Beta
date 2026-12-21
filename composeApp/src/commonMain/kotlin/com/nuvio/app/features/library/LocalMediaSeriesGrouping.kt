@@ -28,7 +28,7 @@ fun groupLocalMediaEntries(entries: List<LocalMediaEntry>): LocalMediaGrouping {
         .entries
         .sortedBy { it.key }
         .map { (_, episodes) ->
-            val title = episodes.first().hint!!.title.trim().replace(Regex("""\\s+"""), " ")
+            val title = episodes.first().hint!!.title.trim().replace(Regex("""\s+"""), " ")
             val seasons = episodes
                 .groupBy { it.hint!!.season!! }
                 .toSortedMap()
@@ -48,4 +48,4 @@ fun groupLocalMediaEntries(entries: List<LocalMediaEntry>): LocalMediaGrouping {
 }
 
 private fun normalizeSeriesKey(title: String): String =
-    title.trim().replace(Regex("""\\s+"""), " ").lowercase()
+    title.trim().replace(Regex("""\s+"""), " ").lowercase()
