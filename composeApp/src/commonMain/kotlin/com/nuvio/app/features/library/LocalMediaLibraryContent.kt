@@ -16,6 +16,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -75,64 +76,115 @@ internal fun LazyListScope.LocalMediaLibraryContent(
             )
         }
     } else {
-        items(entries, key = { it.uri }) { entry ->
-            Surface(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
-                    .clickable { onPlay(entry) },
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                shape = MaterialTheme.shapes.large,
+        val grouping = groupLocalMediaEntries(entries)
+        grouping.series.forEach { series ->
+            item(key = "local-series-${series.title.lowercase()}") {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 4.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Text(series.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        "${series.seasons.size} seasons · ${series.seasons.sumOf { it.episodes.size }} episodes",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            series.seasons.forEach { season ->
+                item(key = "local-season-${series.title.lowercase()}-${season.seasonNumber}") {
+                    Text(
+                        "Season ${season.seasonNumber}",
+                        modifier = Modifier.fillMaxWidth().padding(start = 24.dp, top = 6.dp, bottom = 2.dp),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+                items(season.episodes, key = { it.uri }) { entry ->
+                    LocalMediaEntryCard(entry, matches, onPreviewClick, onSaveMatch, savedMatchKeys, onPlay)
+                }
+            }
+        }
+        if (grouping.unclassified.isNotEmpty()) {
+            item(key = "local-media-other-heading") {
+                Text(
+                    if (grouping.series.isEmpty()) "Videos" else "Movies & Other Videos",
+                    modifier = Modifier.fillMaxWidth().padding(start = 18.dp, top = 16.dp, bottom = 4.dp),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+            items(grouping.unclassified, key = { it.uri }) { entry ->
+                LocalMediaEntryCard(entry, matches, onPreviewClick, onSaveMatch, savedMatchKeys, onPlay)
+            }
+        }
+    }
+}
+
+@Composable
+private fun LocalMediaEntryCard(
+    entry: LocalMediaEntry,
+    matches: Map<String, List<MetaPreview>>,
+    onPreviewClick: ((MetaPreview) -> Unit)?,
+    onSaveMatch: ((MetaPreview) -> Unit)?,
+    savedMatchKeys: Set<String>,
+    onPlay: (LocalMediaEntry) -> Unit,
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
+            .clickable { onPlay(entry) },
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        shape = MaterialTheme.shapes.large,
+    ) {
+        Column(modifier = Modifier.fillMaxWidth().padding(14.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Column(modifier = Modifier.fillMaxWidth().padding(14.dp)) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        Icon(Icons.Rounded.Movie, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                entry.hint?.let { hint ->
-                                    if (hint.isEpisode) "${hint.title} · S${hint.season!!.toString().padStart(2, '0')}E${hint.episode!!.toString().padStart(2, '0')}"
-                                    else hint.title + (hint.year?.let { " ($it)" } ?: "")
-                                } ?: entry.displayName,
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = FontWeight.Medium,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            Text(
-                                entry.displayName + (entry.sizeBytes?.let { " · ${formatLocalMediaBytes(it)}" } ?: ""),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    }
-                    val hint = entry.hint
-                    val matchKey = hint?.let {
-                        "${it.title.lowercase()}|${it.year ?: 0}|${if (it.isEpisode) "tv" else "movie"}"
-                    }
-                    matchKey?.let(matches::get).orEmpty().forEach { candidate ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth().padding(start = 30.dp, top = 8.dp)
-                                .clickable(enabled = onPreviewClick != null) { onPreviewClick?.invoke(candidate) },
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                text = "TMDB match: ${candidate.name}" +
-                                    (candidate.releaseInfo?.let { " ($it)" } ?: ""),
-                                modifier = Modifier.weight(1f),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.primary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Text("Details", modifier = Modifier.clickable(enabled = onPreviewClick != null) { onPreviewClick?.invoke(candidate) }, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
-                                val isSaved = "${candidate.type}|${candidate.id}" in savedMatchKeys
-                                Text(if (isSaved) "In Library" else "Add to Library", modifier = Modifier.clickable(enabled = !isSaved && onSaveMatch != null) { onSaveMatch?.invoke(candidate) }, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
-                            }
-                        }
+                Icon(Icons.Rounded.Movie, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        entry.hint?.let { hint ->
+                            if (hint.isEpisode) "${hint.title} · S${hint.season!!.toString().padStart(2, '0')}E${hint.episode!!.toString().padStart(2, '0')}"
+                            else hint.title + (hint.year?.let { " ($it)" } ?: "")
+                        } ?: entry.displayName,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        entry.displayName + (entry.sizeBytes?.let { " · ${formatLocalMediaBytes(it)}" } ?: ""),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            val hint = entry.hint
+            val matchKey = hint?.let {
+                "${it.title.lowercase()}|${it.year ?: 0}|${if (it.isEpisode) "tv" else "movie"}"
+            }
+            matchKey?.let(matches::get).orEmpty().forEach { candidate ->
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(start = 30.dp, top = 8.dp)
+                        .clickable(enabled = onPreviewClick != null) { onPreviewClick?.invoke(candidate) },
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = "TMDB match: ${candidate.name}" +
+                            (candidate.releaseInfo?.let { " ($it)" } ?: ""),
+                        modifier = Modifier.weight(1f),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("Details", modifier = Modifier.clickable(enabled = onPreviewClick != null) { onPreviewClick?.invoke(candidate) }, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                        val isSaved = "${candidate.type}|${candidate.id}" in savedMatchKeys
+                        Text(if (isSaved) "In Library" else "Add to Library", modifier = Modifier.clickable(enabled = !isSaved && onSaveMatch != null) { onSaveMatch?.invoke(candidate) }, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
                     }
                 }
             }
