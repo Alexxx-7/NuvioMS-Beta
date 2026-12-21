@@ -110,7 +110,7 @@ internal fun LazyListScope.LocalMediaLibraryContent(
                     val matchKey = hint?.let {
                         "${it.title.lowercase()}|${it.year ?: 0}|${if (it.isEpisode) "tv" else "movie"}"
                     }
-                    matches[matchKey].orEmpty().forEach { candidate ->
+                    matchKey?.let(matches::get).orEmpty().forEach { candidate ->
                         Row(
                             modifier = Modifier.fillMaxWidth().padding(start = 30.dp, top = 8.dp)
                                 .clickable(enabled = onPreviewClick != null) { onPreviewClick?.invoke(candidate) },
