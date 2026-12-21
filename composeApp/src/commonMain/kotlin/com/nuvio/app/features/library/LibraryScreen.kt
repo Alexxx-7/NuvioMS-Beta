@@ -446,6 +446,12 @@ fun LibraryScreen(
                     onRefresh = { localMediaRefresh++ },
                     matches = localMediaMatches,
                     onPreviewClick = onPreviewClick,
+                    onSaveMatch = { candidate ->
+                        val tmdbId = candidate.id.substringAfter("tmdb:").toIntOrNull()
+                        if (tmdbId != null) {
+                            LibraryRepository.save(candidate.toLibraryItem(LibraryClock.nowEpochMs()).copy(tmdbId = tmdbId))
+                        }
+                    },
                     onPlay = { onLocalMediaPlay?.invoke(it) },
                 )
             } else if (sourceMode == LibraryViewMode.Cloud) {
