@@ -42,6 +42,19 @@ jobs:
           PROJECT_DIR="$(dirname "$GRADLEW_PATH")"
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
           echo "Source root: $PROJECT_DIR"
+          # The published source archive omits the feature-policy expect/actual files.
+          # Restore the exact files from the source release tag before compiling.
+          POLICY_DIR="$PROJECT_DIR/composeApp/src/commonMain/kotlin/com/nuvio/app/core/build"
+          ANDROID_POLICY_DIR="$PROJECT_DIR/composeApp/src/androidFull/kotlin/com/nuvio/app/core/build"
+          mkdir -p "$POLICY_DIR" "$ANDROID_POLICY_DIR"
+          curl -L --fail --retry 3 \
+            -o "$POLICY_DIR/AppFeaturePolicy.kt" \
+            https://raw.githubusercontent.com/Alexxx-7/NuvioMS-Beta/NuvioMS-Beta/composeApp/src/commonMain/kotlin/com/nuvio/app/core/build/AppFeaturePolicy.kt
+          curl -L --fail --retry 3 \
+            -o "$ANDROID_POLICY_DIR/AppFeaturePolicy.android.kt" \
+            https://raw.githubusercontent.com/Alexxx-7/NuvioMS-Beta/NuvioMS-Beta/composeApp/src/androidFull/kotlin/com/nuvio/app/core/build/AppFeaturePolicy.android.kt
+          echo "Restored feature policy files:"
+          sha256sum "$POLICY_DIR/AppFeaturePolicy.kt" "$ANDROID_POLICY_DIR/AppFeaturePolicy.android.kt"
           echo "Checking feature policy source in the published ZIP:"
           POLICY_FILE="$PROJECT_DIR/composeApp/src/commonMain/kotlin/com/nuvio/app/core/build/AppFeaturePolicy.kt"
           if [ -f "$POLICY_FILE" ]; then
