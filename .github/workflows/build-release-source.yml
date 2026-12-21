@@ -18,6 +18,13 @@ jobs:
     name: Build APK from Nuvio-Beta-0.1-source.zip
     runs-on: ubuntu-latest
     steps:
+      # The published ZIP is the pinned Beta 0.1 baseline. Overlay only application
+      # source changes committed on this development branch before building it.
+      - name: Checkout development source overlay
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
       - name: Set up Java
         uses: actions/setup-java@v5
         with:
@@ -42,6 +49,16 @@ jobs:
           PROJECT_DIR="$(dirname "$GRADLEW_PATH")"
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
           echo "Source root: $PROJECT_DIR"
+          # Keep the ZIP as the base, but apply tracked app-source changes from this
+          # branch so feature work cannot silently be omitted from the delivered APK.
+          git diff --binary NuvioMS-Beta..HEAD -- androidApp/build.gradle.kts composeApp/src > "$RUNNER_TEMP/source-overlay.patch"
+          if [ -s "$RUNNER_TEMP/source-overlay.patch" ]; then
+            git -C "$PROJECT_DIR" apply --check "$RUNNER_TEMP/source-overlay.patch"
+            git -C "$PROJECT_DIR" apply "$RUNNER_TEMP/source-overlay.patch"
+            echo "Applied development source overlay from $(git rev-parse --short HEAD)"
+          else
+            echo "No application source changes to overlay."
+          fi
           # The published source archive omits the feature-policy expect/actual files.
           # Restore the exact files from the source release tag before compiling.
           POLICY_DIR="$PROJECT_DIR/composeApp/src/commonMain/kotlin/com/nuvio/app/core/build"
