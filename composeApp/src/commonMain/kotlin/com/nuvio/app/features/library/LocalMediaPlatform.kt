@@ -1,6 +1,7 @@
 package com.nuvio.app.features.library
 
 import androidx.compose.runtime.Composable
+import com.nuvio.app.features.streams.StreamSubtitle
 
 data class LocalMediaEntry(
     val uri: String,
@@ -18,6 +19,7 @@ data class LocalMediaScanResult(
 
 internal expect object LocalMediaPlatform {
     suspend fun scanSavedFolder(): LocalMediaScanResult?
+    fun findSiblingSubtitles(videoUri: String, displayName: String): List<StreamSubtitle>
 }
 
 @Composable
