@@ -125,6 +125,7 @@ import com.nuvio.app.features.home.opensDetails
 import com.nuvio.app.features.home.components.shouldBlurContinueWatchingArtwork
 import com.nuvio.app.features.library.LibraryItem
 import com.nuvio.app.features.library.LocalMediaEntry
+import com.nuvio.app.features.library.LocalMediaPlatform
 import com.nuvio.app.features.library.LibraryMembershipLookup
 import com.nuvio.app.features.library.LocalLibraryMembershipLookup
 import com.nuvio.app.features.library.LibraryRepository
@@ -900,7 +901,7 @@ internal fun MainAppContent(
                 sourceUrl = entry.uri,
                 sourceHeaders = emptyMap(),
                 sourceResponseHeaders = emptyMap(),
-                externalSubtitles = DownloadSubtitles.localSubtitles(entry.uri),
+                externalSubtitles = DownloadSubtitles.localSubtitles(entry.uri) + LocalMediaPlatform.findSiblingSubtitles(entry.uri, entry.displayName),
                 streamType = null,
                 seasonNumber = hint?.season,
                 episodeNumber = hint?.episode,
