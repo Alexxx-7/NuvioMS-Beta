@@ -21,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.nuvio.app.features.home.MetaPreview
 
 internal fun LazyListScope.LocalMediaLibraryContent(
     result: LocalMediaScanResult?,
@@ -28,6 +29,8 @@ internal fun LazyListScope.LocalMediaLibraryContent(
     onScanResult: (LocalMediaScanResult) -> Unit,
     onError: (String) -> Unit,
     onRefresh: () -> Unit,
+    matches: Map<String, List<MetaPreview>> = emptyMap(),
+    onPreviewClick: ((MetaPreview) -> Unit)? = null,
     onPlay: (LocalMediaEntry) -> Unit,
 ) {
     item(key = "local-media-toolbar") {
@@ -77,30 +80,53 @@ internal fun LazyListScope.LocalMediaLibraryContent(
                 color = MaterialTheme.colorScheme.surfaceContainerLow,
                 shape = MaterialTheme.shapes.large,
             ) {
-                Row(
-                    modifier = Modifier.padding(14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    Icon(Icons.Rounded.Movie, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            entry.hint?.let { hint ->
-                                if (hint.isEpisode) "${hint.title} · S${hint.season!!.toString().padStart(2, '0')}E${hint.episode!!.toString().padStart(2, '0')}"
-                                else hint.title + (hint.year?.let { " ($it)" } ?: "")
-                            } ?: entry.displayName,
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.Medium,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Text(
-                            entry.displayName + (entry.sizeBytes?.let { " · ${formatLocalMediaBytes(it)}" } ?: ""),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+                Column(modifier = Modifier.fillMaxWidth().padding(14.dp)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Icon(Icons.Rounded.Movie, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                entry.hint?.let { hint ->
+                                    if (hint.isEpisode) "${hint.title} · S${hint.season!!.toString().padStart(2, '0')}E${hint.episode!!.toString().padStart(2, '0')}"
+                                    else hint.title + (hint.year?.let { " ($it)" } ?: "")
+                                } ?: entry.displayName,
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.Medium,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                entry.displayName + (entry.sizeBytes?.let { " · ${formatLocalMediaBytes(it)}" } ?: ""),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                    val hint = entry.hint
+                    val matchKey = hint?.let {
+                        "${it.title.lowercase()}|${it.year ?: 0}|${if (it.isEpisode) "tv" else "movie"}"
+                    }
+                    matches[matchKey].orEmpty().forEach { candidate ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(start = 30.dp, top = 8.dp)
+                                .clickable(enabled = onPreviewClick != null) { onPreviewClick?.invoke(candidate) },
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = "TMDB match: ${candidate.name}" +
+                                    (candidate.releaseInfo?.let { " ($it)" } ?: ""),
+                                modifier = Modifier.weight(1f),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.primary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text("Details", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                        }
                     }
                 }
             }
