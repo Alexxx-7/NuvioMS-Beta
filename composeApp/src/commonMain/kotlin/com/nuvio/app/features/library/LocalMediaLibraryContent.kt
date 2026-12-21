@@ -31,6 +31,7 @@ internal fun LazyListScope.LocalMediaLibraryContent(
     onRefresh: () -> Unit,
     matches: Map<String, List<MetaPreview>> = emptyMap(),
     onPreviewClick: ((MetaPreview) -> Unit)? = null,
+    onSaveMatch: ((MetaPreview) -> Unit)? = null,
     onPlay: (LocalMediaEntry) -> Unit,
 ) {
     item(key = "local-media-toolbar") {
@@ -125,7 +126,10 @@ internal fun LazyListScope.LocalMediaLibraryContent(
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
-                            Text("Details", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Text("Details", modifier = Modifier.clickable(enabled = onPreviewClick != null) { onPreviewClick?.invoke(candidate) }, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                                Text("Add to Library", modifier = Modifier.clickable(enabled = onSaveMatch != null) { onSaveMatch?.invoke(candidate) }, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
+                            }
                         }
                     }
                 }
