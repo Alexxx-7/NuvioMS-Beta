@@ -1,0 +1,157 @@
+package com.nuvio.app.features.library
+
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.provider.DocumentsContract
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+actual object LocalMediaPlatform {
+    private const val preferencesName = "nuvio_local_media"
+    private const val folderUriKey = "tree_uri"
+    private var appContext: Context? = null
+
+    fun initialize(context: Context) {
+        appContext = context.applicationContext
+    }
+
+    private fun savedTreeUri(): Uri? =
+        appContext?.getSharedPreferences(preferencesName, Context.MODE_PRIVATE)
+            ?.getString(folderUriKey, null)
+            ?.let(Uri::parse)
+
+    fun rememberTreeUri(uri: Uri) {
+        appContext?.getSharedPreferences(preferencesName, Context.MODE_PRIVATE)
+            ?.edit()
+            ?.putString(folderUriKey, uri.toString())
+            ?.apply()
+    }
+
+    actual suspend fun scanSavedFolder(): LocalMediaScanResult? = withContext(Dispatchers.IO) {
+        val context = appContext ?: return@withContext null
+        val treeUri = savedTreeUri() ?: return@withContext null
+        scanTree(context, treeUri)
+    }
+
+    suspend fun scanTree(context: Context, treeUri: Uri): LocalMediaScanResult? =
+        withContext(Dispatchers.IO) {
+            val rootId = runCatching { DocumentsContract.getTreeDocumentId(treeUri) }.getOrNull()
+                ?: return@withContext null
+            val rootUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, rootId)
+            val rootName = queryDocumentName(context, rootUri) ?: "Local folder"
+            val entries = mutableListOf<LocalMediaEntry>()
+            val visited = mutableSetOf<String>()
+
+            fun walk(parentId: String, depth: Int) {
+                if (depth > 12 || entries.size >= 3000 || !visited.add(parentId)) return
+                val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, parentId)
+                val projection = arrayOf(
+                    DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                    DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                    DocumentsContract.Document.COLUMN_MIME_TYPE,
+                    DocumentsContract.Document.COLUMN_SIZE,
+                    DocumentsContract.Document.COLUMN_LAST_MODIFIED,
+                )
+                val children = runCatching {
+                    context.contentResolver.query(childrenUri, projection, null, null, null)?.use { cursor ->
+                        buildList {
+                            val idIndex = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
+                            val nameIndex = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
+                            val mimeIndex = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_MIME_TYPE)
+                            val sizeIndex = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_SIZE)
+                            val modifiedIndex = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_LAST_MODIFIED)
+                            while (cursor.moveToNext()) {
+                                val id = cursor.getString(idIndex)
+                                val name = cursor.getString(nameIndex).orEmpty()
+                                val mime = cursor.getString(mimeIndex)
+                                val size = if (sizeIndex >= 0 && !cursor.isNull(sizeIndex)) cursor.getLong(sizeIndex) else null
+                                val modified = if (modifiedIndex >= 0 && !cursor.isNull(modifiedIndex)) cursor.getLong(modifiedIndex) else null
+                                add(ChildDocument(id, name, mime, size, modified))
+                            }
+                        }
+                    }.orEmpty()
+                }.getOrDefault(emptyList())
+
+                children.forEach { child ->
+                    if (child.mimeType == DocumentsContract.Document.MIME_TYPE_DIR) {
+                        walk(child.id, depth + 1)
+                    } else if (isVideo(child.mimeType, child.name) && entries.size < 3000) {
+                        val uri = DocumentsContract.buildDocumentUriUsingTree(treeUri, child.id)
+                        entries += LocalMediaEntry(
+                            uri = uri.toString(),
+                            displayName = child.name,
+                            sizeBytes = child.sizeBytes,
+                            modifiedAtMillis = child.modifiedAtMillis,
+                            mimeType = child.mimeType,
+                            hint = LocalMediaFilenameParser.parse(child.name),
+                        )
+                    }
+                }
+            }
+
+            walk(rootId, 0)
+            LocalMediaScanResult(rootName, entries.sortedBy { it.displayName.lowercase() })
+        }
+
+    private fun queryDocumentName(context: Context, uri: Uri): String? {
+        val projection = arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
+        return runCatching {
+            context.contentResolver.query(uri, projection, null, null, null)?.use { cursor ->
+                if (cursor.moveToFirst()) cursor.getString(0) else null
+            }
+        }.getOrNull()
+    }
+
+    private fun isVideo(mimeType: String?, name: String): Boolean {
+        if (mimeType?.startsWith("video/") == true) return true
+        return name.substringAfterLast('.', "").lowercase() in setOf(
+            "mp4", "mkv", "webm", "avi", "mov", "m4v", "ts", "m2ts", "mpg", "mpeg", "3gp", "wmv",
+        )
+    }
+
+    private data class ChildDocument(
+        val id: String,
+        val name: String,
+        val mimeType: String?,
+        val sizeBytes: Long?,
+        val modifiedAtMillis: Long?,
+    )
+}
+
+@Composable
+actual fun LocalMediaFolderPicker(
+    onScanResult: (LocalMediaScanResult) -> Unit,
+    onError: (String) -> Unit,
+) {
+    val context = LocalContext.current
+    val callback = remember(onScanResult, onError) { onScanResult to onError }
+    val launcher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocumentTree(),
+    ) { uri ->
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION,
+                )
+                LocalMediaPlatform.rememberTreeUri(uri)
+            }.onFailure { callback.second(it.message ?: "Folder access could not be saved") }
+            kotlinx.coroutines.MainScope().let { scope ->
+                scope.launch {
+                    val result = LocalMediaPlatform.scanTree(context, uri)
+                    if (result != null) callback.first(result)
+                    else callback.second("The selected folder could not be scanned")
+                }
+            }
+        }
+    }
+    androidx.compose.material3.Button(onClick = { launcher.launch(null) }) {
+        androidx.compose.material3.Text("Choose folder")
+    }
+}
