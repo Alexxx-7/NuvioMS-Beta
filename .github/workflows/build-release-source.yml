@@ -51,7 +51,7 @@ jobs:
           echo "Source root: $PROJECT_DIR"
           # Keep the ZIP as the base, but apply tracked app-source changes from this
           # branch so feature work cannot silently be omitted from the delivered APK.
-          git diff --binary NuvioMS-Beta..HEAD -- settings.gradle.kts androidApp/build.gradle.kts composeApp/src > "$RUNNER_TEMP/source-overlay.patch"
+          git diff --binary NuvioMS-Beta..HEAD -- settings.gradle.kts androidApp/build.gradle.kts composeApp/build.gradle.kts composeApp/src > "$RUNNER_TEMP/source-overlay.patch"
           if [ -s "$RUNNER_TEMP/source-overlay.patch" ]; then
             git -C "$PROJECT_DIR" apply --check "$RUNNER_TEMP/source-overlay.patch"
             git -C "$PROJECT_DIR" apply "$RUNNER_TEMP/source-overlay.patch"
