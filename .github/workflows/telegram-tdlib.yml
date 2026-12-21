@@ -38,8 +38,24 @@ jobs:
         working-directory: tdlib-source/example/android
         run: |
           # Keep the upstream builder, but restrict output to this app's ABI and minSdk.
-          sed -i '/^ARG ANDROID_NDK_VERSION=/a ARG ANDROID_API_LEVEL=24\nARG ANDROID_ABIS=arm64-v8a' Dockerfile
-          sed -i 's@^RUN td/example/android/build-tdlib.sh.*@RUN td/example/android/build-tdlib.sh SDK "$ANDROID_NDK_VERSION" openssl "$ANDROID_STL" "$TDLIB_INTERFACE" "$ANDROID_API_LEVEL" "$ANDROID_ABIS" \&\& rm -rf td/example/android/build-*' Dockerfile
+          python3 - <<'PY'
+          from pathlib import Path
+          dockerfile = Path("Dockerfile")
+          text = dockerfile.read_text()
+          text = text.replace(
+              "ARG ANDROID_NDK_VERSION=23.2.8568313",
+              "ARG ANDROID_NDK_VERSION=23.2.8568313\\nARG ANDROID_API_LEVEL=24\\nARG ANDROID_ABIS=arm64-v8a",
+              1,
+          )
+          text = text.replace(
+              'RUN td/example/android/build-tdlib.sh SDK "$ANDROID_NDK_VERSION" openssl "$ANDROID_STL" "$TDLIB_INTERFACE" && rm -rf td/example/android/build-*',
+              'RUN td/example/android/build-tdlib.sh SDK "$ANDROID_NDK_VERSION" openssl "$ANDROID_STL" "$TDLIB_INTERFACE" "$ANDROID_API_LEVEL" "$ANDROID_ABIS" && rm -rf td/example/android/build-*',
+              1,
+          )
+          dockerfile.write_text(text)
+          PY
+          grep -F 'ANDROID_API_LEVEL' Dockerfile
+          grep -F 'ANDROID_ABIS' Dockerfile
           grep -F 'ANDROID_API_LEVEL' Dockerfile
           grep -F 'ANDROID_ABIS' Dockerfile
 
