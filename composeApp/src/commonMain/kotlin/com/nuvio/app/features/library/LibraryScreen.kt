@@ -170,6 +170,7 @@ fun LibraryScreen(
     var localMediaError by remember { mutableStateOf<String?>(null) }
     var localMediaRefresh by remember { mutableStateOf(0) }
     var localMediaSearchQuery by rememberSaveable { mutableStateOf("") }
+    var localMediaFilter by rememberSaveable { mutableStateOf("All") }
     var serverShelvesRequest by remember { mutableStateOf(0) }
     var selectedProviderId by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedTypeName by rememberSaveable { mutableStateOf<String?>(null) }
@@ -461,6 +462,8 @@ fun LibraryScreen(
                     savedMatchKeys = uiState.items.mapTo(mutableSetOf()) { "${it.type}|${it.id}" },
                     searchQuery = localMediaSearchQuery,
                     onSearchQueryChange = { localMediaSearchQuery = it },
+                    mediaFilter = localMediaFilter,
+                    onMediaFilterChange = { localMediaFilter = it },
                     onSaveMatch = { candidate ->
                         val tmdbId = candidate.id.substringAfter("tmdb:").toIntOrNull()
                         if (tmdbId != null) {
