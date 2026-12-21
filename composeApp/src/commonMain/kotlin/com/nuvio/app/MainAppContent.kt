@@ -124,6 +124,7 @@ import com.nuvio.app.features.home.isRewatchRunCard
 import com.nuvio.app.features.home.opensDetails
 import com.nuvio.app.features.home.components.shouldBlurContinueWatchingArtwork
 import com.nuvio.app.features.library.LibraryItem
+import com.nuvio.app.features.library.LocalMediaEntry
 import com.nuvio.app.features.library.LibraryMembershipLookup
 import com.nuvio.app.features.library.LocalLibraryMembershipLookup
 import com.nuvio.app.features.library.LibraryRepository
@@ -888,6 +889,38 @@ internal fun MainAppContent(
             }
         }
 
+        fun openLocalMediaEntry(entry: LocalMediaEntry) {
+            val hint = entry.hint
+            val title = hint?.title?.takeIf { it.isNotBlank() } ?: entry.displayName
+            val isEpisode = hint?.isEpisode == true
+            val parentId = if (isEpisode) "local-series:${hint!!.title.lowercase()}" else "local-video:${entry.uri}"
+            val playerLaunch = PlayerLaunch(
+                profileId = activePlaybackProfileId,
+                title = title,
+                sourceUrl = entry.uri,
+                sourceHeaders = emptyMap(),
+                sourceResponseHeaders = emptyMap(),
+                externalSubtitles = DownloadSubtitles.localSubtitles(entry.uri),
+                streamType = null,
+                seasonNumber = hint?.season,
+                episodeNumber = hint?.episode,
+                streamTitle = title,
+                streamSubtitle = entry.displayName.takeIf { it != title },
+                providerName = "Local Media",
+                providerAddonId = "local-media",
+                contentType = if (isEpisode) "series" else "movie",
+                videoId = entry.uri,
+                parentMetaId = parentId,
+                parentMetaType = if (isEpisode) "series" else "movie",
+                sourceFilename = entry.displayName,
+            )
+            if (playerSettingsUiState.externalPlayerEnabled) {
+                coroutineScope.launch { openExternalPlayback(playerLaunch) }
+                return
+            }
+            val launchId = PlayerLaunchStore.put(playerLaunch)
+            navController.navigate(PlayerRoute(launchId = launchId, title = playerLaunch.title))
+        }
         fun openDownloadedItem(item: DownloadItem) {
             val sourceUrl = DownloadsRepository.playableLocalFileUri(item) ?: return
             val resumeEntry = item.videoId
@@ -1494,6 +1527,7 @@ internal fun MainAppContent(
                                     )
                                 },
                                 onLibrarySectionViewAllClick = onLibrarySectionViewAllClick,
+                                onLocalMediaPlay = { entry -> openLocalMediaEntry(entry) },
                                 onCloudFilePlay = { item, file ->
                                     coroutineScope.launch {
                                         val resumeItem = WatchProgressRepository
