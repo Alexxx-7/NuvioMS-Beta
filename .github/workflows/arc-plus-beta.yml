@@ -1,4 +1,4 @@
-name: Arc Plus Beta APK
+name: NuvioMS Beta APK
 
 on:
   push:
@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   beta-apk:
-    name: Build Arc Plus fullDebug APK
+    name: Build NuvioMS fullDebug APK
     runs-on: ubuntu-latest
 
     steps:
@@ -50,10 +50,10 @@ jobs:
           test -s androidApp/build/outputs/apk/full/debug/androidApp-full-debug.apk
           sha256sum androidApp/build/outputs/apk/full/debug/androidApp-full-debug.apk
 
-      - name: Upload Arc Plus beta APK
+      - name: Upload NuvioMS beta APK
         uses: actions/upload-artifact@v7
         with:
-          name: arc-plus-beta-apk
+          name: nuvioms-beta-apk
           path: androidApp/build/outputs/apk/full/debug/androidApp-full-debug.apk
           if-no-files-found: error
           retention-days: 14
