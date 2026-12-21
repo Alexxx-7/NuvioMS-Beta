@@ -19,7 +19,18 @@ data class LocalMediaGrouping(
     val unclassified: List<LocalMediaEntry>,
 )
 
-fun groupLocalMediaEntries(entries: List<LocalMediaEntry>): LocalMediaGrouping {
+enum class LocalMediaSortOption(val label: String) {
+    NAME_ASC("Name A–Z"),
+    RECENT_FIRST("Recently added"),
+    OLDEST_FIRST("Oldest first"),
+    LARGEST_FIRST("Largest first"),
+    SMALLEST_FIRST("Smallest first"),
+}
+
+fun groupLocalMediaEntries(
+    entries: List<LocalMediaEntry>,
+    sortOption: LocalMediaSortOption = LocalMediaSortOption.NAME_ASC,
+): LocalMediaGrouping {
     val seriesEntries = entries.filter { it.hint?.isEpisode == true }
     val unclassified = entries.filter { it.hint?.isEpisode != true }
 
@@ -44,7 +55,59 @@ fun groupLocalMediaEntries(entries: List<LocalMediaEntry>): LocalMediaGrouping {
             LocalMediaSeriesGroup(title = title, seasons = seasons)
         }
 
-    return LocalMediaGrouping(series = series, unclassified = unclassified)
+    val sortedSeries = when (sortOption) {
+        LocalMediaSortOption.NAME_ASC -> series.sortedBy { it.title.lowercase() }
+        LocalMediaSortOption.RECENT_FIRST -> series.sortedWith(
+            compareByDescending<LocalMediaSeriesGroup> { group ->
+                group.seasons.flatMap { it.episodes }.mapNotNull { it.modifiedAtMillis }.maxOrNull()
+                    ?: Long.MIN_VALUE
+            }.thenBy { it.title.lowercase() },
+        )
+        LocalMediaSortOption.OLDEST_FIRST -> series.sortedWith(
+            compareBy<LocalMediaSeriesGroup> { group ->
+                group.seasons.flatMap { it.episodes }.mapNotNull { it.modifiedAtMillis }.minOrNull()
+                    ?: Long.MAX_VALUE
+            }.thenBy { it.title.lowercase() },
+        )
+        LocalMediaSortOption.LARGEST_FIRST -> series.sortedWith(
+            compareByDescending<LocalMediaSeriesGroup> { group ->
+                group.seasons.flatMap { it.episodes }.sumOf { it.sizeBytes ?: 0L }
+            }.thenBy { it.title.lowercase() },
+        )
+        LocalMediaSortOption.SMALLEST_FIRST -> series.sortedWith(
+            compareBy<LocalMediaSeriesGroup> { group ->
+                group.seasons.flatMap { it.episodes }.sumOf { it.sizeBytes ?: 0L }
+            }.thenBy { it.title.lowercase() },
+        )
+    }
+
+    return LocalMediaGrouping(
+        series = sortedSeries,
+        unclassified = sortLocalMediaEntries(unclassified, sortOption),
+    )
+}
+
+private fun sortLocalMediaEntries(
+    entries: List<LocalMediaEntry>,
+    sortOption: LocalMediaSortOption,
+): List<LocalMediaEntry> = when (sortOption) {
+    LocalMediaSortOption.NAME_ASC -> entries.sortedBy { it.displayName.lowercase() }
+    LocalMediaSortOption.RECENT_FIRST -> entries.sortedWith(
+        compareByDescending<LocalMediaEntry> { it.modifiedAtMillis ?: Long.MIN_VALUE }
+            .thenBy { it.displayName.lowercase() },
+    )
+    LocalMediaSortOption.OLDEST_FIRST -> entries.sortedWith(
+        compareBy<LocalMediaEntry> { it.modifiedAtMillis ?: Long.MAX_VALUE }
+            .thenBy { it.displayName.lowercase() },
+    )
+    LocalMediaSortOption.LARGEST_FIRST -> entries.sortedWith(
+        compareByDescending<LocalMediaEntry> { it.sizeBytes ?: -1L }
+            .thenBy { it.displayName.lowercase() },
+    )
+    LocalMediaSortOption.SMALLEST_FIRST -> entries.sortedWith(
+        compareBy<LocalMediaEntry> { it.sizeBytes ?: Long.MAX_VALUE }
+            .thenBy { it.displayName.lowercase() },
+    )
 }
 
 private fun normalizeSeriesKey(title: String): String =

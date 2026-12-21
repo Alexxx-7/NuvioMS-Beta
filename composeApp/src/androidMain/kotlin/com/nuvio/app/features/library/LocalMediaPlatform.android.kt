@@ -56,12 +56,24 @@ actual object LocalMediaPlatform {
                     val nameIndex = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
                     while (cursor.moveToNext()) {
                         val name = cursor.getString(nameIndex).orEmpty()
-                        if (name.substringBeforeLast('.', name).equals(baseName, ignoreCase = true) &&
+                        val subtitleStem = name.substringBeforeLast('.', name).trim()
+                        val normalizedStem = subtitleStem.lowercase()
+                        val normalizedBase = baseName.lowercase()
+                        val isSiblingSubtitle = normalizedStem == normalizedBase ||
+                            normalizedStem.startsWith("$normalizedBase.") ||
+                            normalizedStem.startsWith("$normalizedBase_") ||
+                            normalizedStem.startsWith("$normalizedBase-")
+                        if (isSiblingSubtitle &&
                             name.substringAfterLast('.', "").equals("srt", ignoreCase = true)
                         ) {
+                            val suffix = subtitleStem.drop(baseName.length).trimStart('.', '_', '-')
+                            val language = suffix
+                                .takeIf { it.matches(Regex("[A-Za-z]{2,3}([_-][A-Za-z]{2,8})?")) }
+                                ?.replace('_', '-')
+                                ?: "und"
                             val id = cursor.getString(idIndex)
                             val subtitleUri = DocumentsContract.buildDocumentUriUsingTree(video, id).toString()
-                            add(StreamSubtitle(url = subtitleUri, language = "und", name = name))
+                            add(StreamSubtitle(url = subtitleUri, language = language, name = name))
                         }
                     }
                 }

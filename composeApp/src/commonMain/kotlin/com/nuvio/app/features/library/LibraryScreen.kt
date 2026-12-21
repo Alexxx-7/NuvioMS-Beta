@@ -171,6 +171,11 @@ fun LibraryScreen(
     var localMediaRefresh by remember { mutableStateOf(0) }
     var localMediaSearchQuery by rememberSaveable { mutableStateOf("") }
     var localMediaFilter by rememberSaveable { mutableStateOf("All") }
+    var localMediaSortName by rememberSaveable { mutableStateOf(LocalMediaSortOption.NAME_ASC.name) }
+    val localMediaSortOption = remember(localMediaSortName) {
+        LocalMediaSortOption.values().firstOrNull { it.name == localMediaSortName }
+            ?: LocalMediaSortOption.NAME_ASC
+    }
     var serverShelvesRequest by remember { mutableStateOf(0) }
     var selectedProviderId by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedTypeName by rememberSaveable { mutableStateOf<String?>(null) }
@@ -464,6 +469,8 @@ fun LibraryScreen(
                     onSearchQueryChange = { localMediaSearchQuery = it },
                     mediaFilter = localMediaFilter,
                     onMediaFilterChange = { localMediaFilter = it },
+                    sortOption = localMediaSortOption,
+                    onSortOptionChange = { localMediaSortName = it.name },
                     onSaveMatch = { candidate ->
                         val tmdbId = candidate.id.substringAfter("tmdb:").toIntOrNull()
                         if (tmdbId != null) {

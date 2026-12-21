@@ -15,6 +15,9 @@ import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -44,6 +47,8 @@ internal fun LazyListScope.LocalMediaLibraryContent(
     onSearchQueryChange: (String) -> Unit = {},
     mediaFilter: String = "All",
     onMediaFilterChange: (String) -> Unit = {},
+    sortOption: LocalMediaSortOption = LocalMediaSortOption.NAME_ASC,
+    onSortOptionChange: (LocalMediaSortOption) -> Unit = {},
     onPlay: (LocalMediaEntry) -> Unit,
 ) {
     item(key = "local-media-toolbar") {
@@ -99,6 +104,7 @@ internal fun LazyListScope.LocalMediaLibraryContent(
                     }
                 }
             }
+            LocalMediaSortMenu(sortOption = sortOption, onSortOptionChange = onSortOptionChange)
             if (!error.isNullOrBlank()) {
                 Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
             }
@@ -132,7 +138,7 @@ internal fun LazyListScope.LocalMediaLibraryContent(
             )
         }
     } else {
-        val grouping = groupLocalMediaEntries(entries)
+        val grouping = groupLocalMediaEntries(entries, sortOption)
         grouping.series.forEach { series ->
             item(key = "local-series-${series.title.lowercase()}") {
                 LocalMediaSeriesHeader(
@@ -395,4 +401,33 @@ private fun formatLocalMediaBytes(bytes: Long): String = when {
     bytes >= 1_048_576L -> "${bytes / 1_048_576L} MB"
     bytes >= 1024L -> "${bytes / 1024L} KB"
     else -> "$bytes B"
+}
+
+
+@Composable
+private fun LocalMediaSortMenu(
+    sortOption: LocalMediaSortOption,
+    onSortOptionChange: (LocalMediaSortOption) -> Unit,
+) {
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.End,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        TextButton(onClick = { expanded = true }) {
+            Text("Sort: ${sortOption.label}")
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            LocalMediaSortOption.values().forEach { option ->
+                DropdownMenuItem(
+                    text = { Text(option.label) },
+                    onClick = {
+                        onSortOptionChange(option)
+                        expanded = false
+                    },
+                )
+            }
+        }
+    }
 }
