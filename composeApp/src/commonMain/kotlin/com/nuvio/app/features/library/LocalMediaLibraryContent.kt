@@ -172,9 +172,16 @@ private fun LocalMediaEntryCard(
                         .clickable(enabled = onPreviewClick != null) { onPreviewClick?.invoke(candidate) },
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    val confidence = localMediaMatchConfidence(
+                        sourceTitle = hint.title,
+                        sourceYear = hint.year,
+                        candidateTitle = candidate.name,
+                        candidateYear = candidate.releaseInfo?.toIntOrNull(),
+                    )
                     Text(
                         text = "TMDB match: ${candidate.name}" +
-                            (candidate.releaseInfo?.let { " ($it)" } ?: ""),
+                            (candidate.releaseInfo?.let { " ($it)" } ?: "") +
+                            " · ${confidence.label}",
                         modifier = Modifier.weight(1f),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.primary,
