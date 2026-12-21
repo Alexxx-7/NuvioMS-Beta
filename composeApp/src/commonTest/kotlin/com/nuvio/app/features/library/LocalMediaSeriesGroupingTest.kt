@@ -31,6 +31,19 @@ class LocalMediaSeriesGroupingTest {
     }
 
     @Test
+    fun mergesSeriesNamesThatDifferOnlyByCaseOrExtraWhitespace() {
+        val grouping = groupLocalMediaEntries(
+            listOf(
+                entry("show-s01e01.mkv", "The  Show", 1, 1),
+                entry("show-s01e02.mkv", "the show", 1, 2),
+            ),
+        )
+
+        assertEquals(1, grouping.series.size)
+        assertEquals(2, grouping.series.single().seasons.single().episodes.size)
+    }
+
+    @Test
     fun keepsMoviesAndUnparsedFilesOutsideSeriesGroups() {
         val movie = entry("film.mkv", "A Film")
         val unknown = entry("unknown.mkv", null)
