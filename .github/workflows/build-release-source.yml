@@ -42,6 +42,16 @@ jobs:
           PROJECT_DIR="$(dirname "$GRADLEW_PATH")"
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
           echo "Source root: $PROJECT_DIR"
+          echo "Checking feature policy source in the published ZIP:"
+          POLICY_FILE="$PROJECT_DIR/composeApp/src/commonMain/kotlin/com/nuvio/app/core/build/AppFeaturePolicy.kt"
+          if [ -f "$POLICY_FILE" ]; then
+            echo "FOUND: $POLICY_FILE"
+            sha256sum "$POLICY_FILE"
+            sed -n '1,80p' "$POLICY_FILE"
+          else
+            echo "MISSING: $POLICY_FILE"
+            find "$PROJECT_DIR/composeApp/src" -iname '*FeaturePolicy*' -o -iname '*TrailerPlaybackMode*' | head -n 40
+          fi
 
       - name: Prepare runtime properties
         working-directory: ${{ env.PROJECT_DIR }}
