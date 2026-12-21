@@ -446,6 +446,7 @@ fun LibraryScreen(
                     onRefresh = { localMediaRefresh++ },
                     matches = localMediaMatches,
                     onPreviewClick = onPreviewClick,
+                    savedMatchKeys = uiState.items.mapTo(mutableSetOf()) { "${it.type}|${it.id}" },
                     onSaveMatch = { candidate ->
                         val tmdbId = candidate.id.substringAfter("tmdb:").toIntOrNull()
                         if (tmdbId != null) {
