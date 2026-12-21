@@ -42,6 +42,8 @@ internal fun LazyListScope.LocalMediaLibraryContent(
     savedMatchKeys: Set<String> = emptySet(),
     searchQuery: String = "",
     onSearchQueryChange: (String) -> Unit = {},
+    mediaFilter: String = "All",
+    onMediaFilterChange: (String) -> Unit = {},
     onPlay: (LocalMediaEntry) -> Unit,
 ) {
     item(key = "local-media-toolbar") {
@@ -75,6 +77,28 @@ internal fun LazyListScope.LocalMediaLibraryContent(
                 label = { Text("Search local videos") },
                 placeholder = { Text("Search movies, series or episodes") },
             )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                listOf("All", "Movies", "Series").forEach { filter ->
+                    Surface(
+                        modifier = Modifier.clickable { onMediaFilterChange(filter) },
+                        color = if (mediaFilter == filter) MaterialTheme.colorScheme.primaryContainer
+                            else MaterialTheme.colorScheme.surfaceContainerLow,
+                        shape = MaterialTheme.shapes.extraLarge,
+                    ) {
+                        Text(
+                            filter,
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                            color = if (mediaFilter == filter) MaterialTheme.colorScheme.onPrimaryContainer
+                                else MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = if (mediaFilter == filter) FontWeight.SemiBold else FontWeight.Normal,
+                        )
+                    }
+                }
+            }
             if (!error.isNullOrBlank()) {
                 Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
             }
@@ -83,9 +107,14 @@ internal fun LazyListScope.LocalMediaLibraryContent(
 
     val allEntries = result?.entries.orEmpty()
     val normalizedQuery = searchQuery.trim().lowercase()
-    val entries = if (normalizedQuery.isEmpty()) allEntries else allEntries.filter { entry ->
+    val searchedEntries = if (normalizedQuery.isEmpty()) allEntries else allEntries.filter { entry ->
         entry.displayName.lowercase().contains(normalizedQuery) ||
             entry.hint?.title?.lowercase()?.contains(normalizedQuery) == true
+    }
+    val entries = when (mediaFilter) {
+        "Movies" -> searchedEntries.filter { it.hint?.isEpisode != true }
+        "Series" -> searchedEntries.filter { it.hint?.isEpisode == true }
+        else -> searchedEntries
     }
     if (entries.isEmpty()) {
         item(key = "local-media-empty") {
@@ -93,6 +122,8 @@ internal fun LazyListScope.LocalMediaLibraryContent(
                 when {
                     result == null -> "No folder selected yet."
                     allEntries.isEmpty() -> "No video files found in this folder."
+                    mediaFilter != "All" && searchedEntries.isNotEmpty() ->
+                        "No ${mediaFilter.lowercase()} match the current search."
                     else -> "No local videos match your search."
                 },
                 modifier = Modifier.fillMaxWidth().padding(24.dp),
