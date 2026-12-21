@@ -73,6 +73,11 @@ android {
         versionCode = releaseAppVersionCode
         versionName = releaseAppVersionName
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // NuvioMS beta targets the ARM64 Android devices used for testing.
+        // Avoid packaging unused 32-bit and emulator native libraries in debug APKs.
+        ndk {
+            abiFilters += "arm64-v8a"
+        }
     }
 
     flavorDimensions += "distribution"
