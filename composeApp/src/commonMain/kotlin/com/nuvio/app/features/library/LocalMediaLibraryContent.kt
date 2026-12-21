@@ -173,8 +173,8 @@ private fun LocalMediaEntryCard(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     val confidence = localMediaMatchConfidence(
-                        sourceTitle = hint.title,
-                        sourceYear = hint.year,
+                        sourceTitle = hint?.title.orEmpty(),
+                        sourceYear = hint?.year,
                         candidateTitle = candidate.name,
                         candidateYear = candidate.releaseInfo?.toIntOrNull(),
                     )
