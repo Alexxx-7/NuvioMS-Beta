@@ -1,4 +1,4 @@
-name: Build Arc Plus from published source ZIP
+name: Build NuvioMS from published source ZIP
 
 on:
   push:
@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   beta-apk:
-    name: Build APK from Nuvio-Beta-0.1-source.zip
+    name: Build NuvioMS APK from published source ZIP
     runs-on: ubuntu-latest
     steps:
       # The published ZIP is the pinned Beta 0.1 baseline. Overlay only application
@@ -126,10 +126,10 @@ jobs:
           test -s "$APK"
           sha256sum "$APK"
 
-      - name: Upload source ZIP beta APK
+      - name: Upload NuvioMS source ZIP beta APK
         uses: actions/upload-artifact@v7
         with:
-          name: arc-plus-source-zip-beta-apk
+          name: nuvioms-source-zip-beta-apk
           path: ${{ env.PROJECT_DIR }}/androidApp/build/outputs/apk/full/debug/androidApp-full-debug.apk
           if-no-files-found: error
           retention-days: 14
