@@ -1,4 +1,4 @@
-rootProject.name = "Nuvio"
+rootProject.name = "NuvioMS"
 enableFeaturePreview("TYPESAFE_PROJECT_ACCESSORS")
 
 pluginManagement {
