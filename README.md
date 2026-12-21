@@ -1,18 +1,18 @@
 <div align="center">
 
-  <img src="https://nuvio.tv/assets/nuvio-app-logo-wordmark.webp" alt="Nuvio" width="320" />
+  <img src="https://nuvio.tv/assets/nuvio-app-logo-wordmark.webp" alt="NuvioMS" width="320" />
 
   <p>
-    A free, open-source media app for your phone, your desktop, and the TV you already own.
+    NuvioMS is a community-built media library app based on Nuvio Mobile.
     <br />
-    Bring your own sources. Nuvio turns them into a library with artwork, ratings, subtitles, and your place saved on every screen.
+    Bring your own sources. NuvioMS brings your movies and series together with artwork, subtitles, and playback in one library.
   </p>
 
   [Website](https://nuvio.tv) · [GitHub releases](https://github.com/NuvioMedia/NuvioMobile/releases/latest) · [Support Nuvio](https://nuvio.tv/support)
 
 </div>
 
-## Get Nuvio Mobile
+## Get NuvioMS
 
 - [Android on Google Play](https://play.google.com/store/apps/details?id=com.nuvio.app)
 - [Android APK](https://github.com/NuvioMedia/NuvioMobile/releases/latest)
@@ -22,8 +22,8 @@
 ## Build from source
 
 ```bash
-git clone https://github.com/NuvioMedia/NuvioMobile.git
-cd NuvioMobile
+git clone https://github.com/Alexxx-7/NuvioMS-Beta.git
+cd NuvioMS-Beta
 ```
 
 ### Android
