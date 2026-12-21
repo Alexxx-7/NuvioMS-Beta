@@ -56,6 +56,7 @@ jobs:
 
       - name: Build Android beta APK
         working-directory: ${{ env.PROJECT_DIR }}
+          chmod +x ./gradlew
         run: ./gradlew :androidApp:assembleFullDebug -Pnuvio.android.distribution=full -Pnuvio.ios.distribution=appstore --stacktrace
 
       - name: Verify APK
