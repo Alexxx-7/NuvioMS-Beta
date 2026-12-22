@@ -463,6 +463,8 @@ fun LibraryScreen(
                             actions = {
                                 if (sourceMode == LibraryViewMode.Saved) {
                                     LibraryListManagementButton()
+                                }
+                                if (sourceMode == LibraryViewMode.Saved || sourceMode == LibraryViewMode.LocalMedia) {
                                     val targetLayout = if (displaySettings.layoutMode == LibraryLayoutMode.HORIZONTAL) {
                                         LibraryLayoutMode.VERTICAL
                                     } else {
@@ -524,6 +526,7 @@ fun LibraryScreen(
                 LocalMediaLibraryContent(
                     result = mergedLocalMediaResult,
                     error = localMediaError,
+                    layoutMode = displaySettings.layoutMode,
                     onScanResult = { localMediaResult = it; localMediaError = null },
                     onError = { localMediaError = it },
                     onRefresh = { localMediaRefresh++ },
