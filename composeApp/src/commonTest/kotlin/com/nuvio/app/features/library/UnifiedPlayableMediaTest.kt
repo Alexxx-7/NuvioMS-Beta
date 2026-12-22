@@ -1,0 +1,63 @@
+package com.nuvio.app.features.library
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+
+class UnifiedPlayableMediaTest {
+    private fun candidate(
+        id: String,
+        source: UnifiedPlayableSource,
+        title: String = "Carrie",
+        parentId: String? = null,
+        season: Int = 1,
+        episode: Int = 2,
+    ) = UnifiedPlayableMedia(
+        stableId = id,
+        source = source,
+        uri = "content://media/$id",
+        title = title,
+        seriesTitle = title,
+        seasonNumber = season,
+        episodeNumber = episode,
+        parentMetaId = parentId,
+        videoId = null,
+    )
+
+    @Test
+    fun completedDownloadWinsOverLocalEpisode() {
+        val local = candidate("local:carrie", UnifiedPlayableSource.Local)
+        val download = candidate("download:1", UnifiedPlayableSource.Download, parentId = "tmdb:123")
+        val result = resolveUnifiedPlayableEpisode(
+            listOf(local, download), "tmdb:123", "Carrie", 1, 2,
+        )
+        assertEquals("download:1", result?.stableId)
+    }
+
+    @Test
+    fun localEpisodeMatchesNormalizedSeriesTitle() {
+        val local = candidate("local:carrie", UnifiedPlayableSource.Local, title = "Carrie (2025)")
+        val result = resolveUnifiedPlayableEpisode(
+            listOf(local), "tmdb:123", "Carrie 2025", 1, 2,
+        )
+        assertEquals("local:carrie", result?.stableId)
+    }
+
+    @Test
+    fun doesNotMatchDifferentEpisodeNumber() {
+        val local = candidate("local:carrie", UnifiedPlayableSource.Local, episode = 3)
+        val result = resolveUnifiedPlayableEpisode(
+            listOf(local), "tmdb:123", "Carrie", 1, 2,
+        )
+        assertNull(result)
+    }
+
+    @Test
+    fun doesNotMatchDifferentSeries() {
+        val local = candidate("local:other", UnifiedPlayableSource.Local, title = "Other Show")
+        val result = resolveUnifiedPlayableEpisode(
+            listOf(local), "tmdb:123", "Carrie", 1, 2,
+        )
+        assertNull(result)
+    }
+}
