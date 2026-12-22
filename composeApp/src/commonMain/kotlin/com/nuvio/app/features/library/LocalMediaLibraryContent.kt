@@ -276,6 +276,7 @@ internal fun LazyListScope.LocalMediaLibraryContent(
             LocalMediaPosterBrowser(
                 grouping = grouping,
                 matches = matches,
+                onPreviewClick = onPreviewClick,
                 onPlay = onPlay,
             )
         }
@@ -545,6 +546,7 @@ private fun LocalMediaSortMenu(
 private fun LocalMediaPosterBrowser(
     grouping: LocalMediaGrouping,
     matches: Map<String, List<MetaPreview>>,
+    onPreviewClick: ((MetaPreview) -> Unit)?,
     onPlay: (LocalMediaEntry) -> Unit,
 ) {
     var selectedKey by rememberSaveable { mutableStateOf<String?>(null) }
@@ -613,7 +615,14 @@ private fun LocalMediaPosterBrowser(
                         HomePosterCard(
                             item = poster.preview,
                             modifier = Modifier.fillMaxWidth(),
-                            onClick = { selectedKey = poster.key },
+                            onClick = {
+                                val isResolvedMetadata = !poster.preview.id.startsWith("local-")
+                                if (isResolvedMetadata && onPreviewClick != null) {
+                                    onPreviewClick(poster.preview)
+                                } else {
+                                    selectedKey = poster.key
+                                }
+                            },
                         )
                     }
                 }
