@@ -56,6 +56,7 @@ import com.nuvio.app.features.home.components.posterGridColumnCountForWidth
 internal fun LazyListScope.LocalMediaLibraryContent(
     result: LocalMediaScanResult?,
     error: String?,
+    layoutMode: LibraryLayoutMode = LibraryLayoutMode.HORIZONTAL,
     onScanResult: (LocalMediaScanResult) -> Unit,
     onError: (String) -> Unit,
     onRefresh: () -> Unit,
@@ -80,14 +81,9 @@ internal fun LazyListScope.LocalMediaLibraryContent(
         var menuExpanded by rememberSaveable { mutableStateOf(false) }
         var pickerRequested by rememberSaveable { mutableStateOf(false) }
         Column(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 0.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Text(
-                "Your Media",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-            )
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -181,7 +177,7 @@ internal fun LazyListScope.LocalMediaLibraryContent(
                     ) {
                         TextButton(onClick = onToggleUnmatched) {
                             Text(
-                                if (showUnmatched) "‹ Your Media" else "Unmatched",
+                                if (showUnmatched) "Matched" else "Unmatched",
                                 color = if (showUnmatched) MaterialTheme.colorScheme.onSecondaryContainer
                                     else MaterialTheme.colorScheme.onSurface,
                             )
@@ -298,6 +294,7 @@ internal fun LazyListScope.LocalMediaLibraryContent(
                 matches = matches,
                 onPreviewClick = onPreviewClick,
                 onPlay = onPlay,
+                layoutMode = layoutMode,
             )
         }
     }
@@ -568,6 +565,7 @@ private fun LocalMediaPosterBrowser(
     matches: Map<String, List<MetaPreview>>,
     onPreviewClick: ((MetaPreview) -> Unit)?,
     onPlay: (LocalMediaEntry) -> Unit,
+    layoutMode: LibraryLayoutMode,
 ) {
     var selectedKey by rememberSaveable { mutableStateOf<String?>(null) }
     val allPosters = remember(grouping, matches) { buildList {
@@ -621,18 +619,16 @@ private fun LocalMediaPosterBrowser(
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         if (selected == null) {
-            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-                val columnCount = posterGridColumnCountForWidth(maxWidth)
-                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    allPosters.chunked(columnCount).forEach { rowPosters ->
-                        PosterGridRow(
-                            items = rowPosters.map { it.preview },
-                            columns = columnCount,
-                            modifier = Modifier.fillMaxWidth(),
-                            onPosterClick = { preview ->
-                                val poster = rowPosters.firstOrNull {
-                                    it.preview.id == preview.id && it.preview.type == preview.type
-                                } ?: return@PosterGridRow
+            if (layoutMode == LibraryLayoutMode.HORIZONTAL) {
+                LazyRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    items(allPosters, key = { it.key }) { poster ->
+                        HomePosterCard(
+                            item = poster.preview,
+                            modifier = Modifier.width(148.dp),
+                            onClick = {
                                 val isResolvedMetadata = !poster.preview.id.startsWith("local-")
                                 if (isResolvedMetadata && onPreviewClick != null) {
                                     onPreviewClick(poster.preview)
@@ -641,6 +637,30 @@ private fun LocalMediaPosterBrowser(
                                 }
                             },
                         )
+                    }
+                }
+            } else {
+                BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                    val columnCount = posterGridColumnCountForWidth(maxWidth)
+                    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                        allPosters.chunked(columnCount).forEach { rowPosters ->
+                            PosterGridRow(
+                                items = rowPosters.map { it.preview },
+                                columns = columnCount,
+                                modifier = Modifier.fillMaxWidth(),
+                                onPosterClick = { preview ->
+                                    val poster = rowPosters.firstOrNull {
+                                        it.preview.id == preview.id && it.preview.type == preview.type
+                                    } ?: return@PosterGridRow
+                                    val isResolvedMetadata = !poster.preview.id.startsWith("local-")
+                                    if (isResolvedMetadata && onPreviewClick != null) {
+                                        onPreviewClick(poster.preview)
+                                    } else {
+                                        selectedKey = poster.key
+                                    }
+                                },
+                            )
+                        }
                     }
                 }
             }
