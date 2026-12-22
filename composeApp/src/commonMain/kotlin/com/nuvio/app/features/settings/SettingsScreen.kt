@@ -85,6 +85,7 @@ import com.nuvio.app.features.trakt.TraktAuthRepository
 import com.nuvio.app.features.trakt.TraktCommentsSettings
 import com.nuvio.app.features.tracking.TrackingSettingsRepository
 import com.nuvio.app.features.tracking.TrackingSettingsUiState
+import com.nuvio.app.features.telegram.TelegramSettingsScreen
 import com.nuvio.app.features.tmdb.TmdbSettings
 import com.nuvio.app.features.tmdb.TmdbSettingsRepository
 import com.nuvio.app.features.usenet.UsenetRepository
@@ -798,8 +799,11 @@ private fun MobileSettingsScreen(
                     onMdbListClick = { onPageChange(SettingsPage.MdbListRatings) },
                     onDebridClick = { onPageChange(SettingsPage.Debrid) },
                     onUsenetClick = { onPageChange(SettingsPage.Usenet) },
+                    onTelegramClick = { onPageChange(SettingsPage.Telegram) },
                 )
-                SettingsPage.TmdbEnrichment -> tmdbSettingsContent(
+                SettingsPage.Telegram -> TelegramSettingsScreen()
+                SettingsPage.Telegram -> TelegramSettingsScreen()
+                    SettingsPage.TmdbEnrichment -> tmdbSettingsContent(
                     isTablet = false,
                     settings = tmdbSettings,
                 )
