@@ -491,6 +491,7 @@ fun SettingsScreen(
                         onTestUpdateBannerClick = onTestUpdateBannerClick,
                         onCollectionsClick = onCollectionsClick,
                         onWatchPartyClick = onWatchPartyClick,
+                        onTelegramPlayVideo = onTelegramPlayVideo,
                     )
                 }
             }
@@ -550,6 +551,7 @@ private fun MobileSettingsScreen(
     onTestUpdateBannerClick: (() -> Unit)? = null,
     onCollectionsClick: () -> Unit = {},
     onWatchPartyClick: () -> Unit = {},
+    onTelegramPlayVideo: (sourceUrl: String, title: String, metaId: String, metaType: String, poster: String?) -> Unit = { _, _, _, _, _ -> },
 ) {
     val saveableStateHolder = rememberSaveableStateHolder()
     saveableStateHolder.SaveableStateProvider(page.name) {
