@@ -4,8 +4,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -13,6 +12,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -41,8 +42,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.layout.ContentScale
-import coil3.compose.AsyncImage
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.home.components.HomePosterCard
 
@@ -518,7 +517,6 @@ private fun LocalMediaSortMenu(
 }
 
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun LocalMediaPosterBrowser(
     grouping: LocalMediaGrouping,
@@ -577,17 +575,23 @@ private fun LocalMediaPosterBrowser(
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         if (selected == null) {
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-            ) {
-                allPosters.forEach { poster ->
-                    HomePosterCard(
-                        item = poster.preview,
-                        modifier = Modifier.width(132.dp),
-                        onClick = { selectedKey = poster.key },
-                    )
+            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                val columnCount = (maxWidth / 144.dp).toInt().coerceAtLeast(2)
+                val rowCount = (allPosters.size + columnCount - 1) / columnCount
+                LazyVerticalGrid(
+                    columns = GridCells.Adaptive(minSize = 132.dp),
+                    modifier = Modifier.fillMaxWidth().height((rowCount * 226).dp),
+                    userScrollEnabled = false,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    items(allPosters, key = { it.key }) { poster ->
+                        HomePosterCard(
+                            item = poster.preview,
+                            modifier = Modifier.fillMaxWidth(),
+                            onClick = { selectedKey = poster.key },
+                        )
+                    }
                 }
             }
         } else {
