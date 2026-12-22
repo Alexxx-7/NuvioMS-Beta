@@ -13,6 +13,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.FilterList
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.DropdownMenu
@@ -45,6 +48,8 @@ internal fun LazyListScope.LocalMediaLibraryContent(
     onPreviewClick: ((MetaPreview) -> Unit)? = null,
     onSaveMatch: ((MetaPreview) -> Unit)? = null,
     savedMatchKeys: Set<String> = emptySet(),
+    searchExpanded: Boolean = false,
+    showUnmatched: Boolean = false,
     searchQuery: String = "",
     onSearchQueryChange: (String) -> Unit = {},
     mediaFilter: String = "All",
@@ -71,19 +76,36 @@ internal fun LazyListScope.LocalMediaLibraryContent(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                IconButton(onClick = onRefresh) {
-                    Icon(Icons.Rounded.Refresh, contentDescription = "Rescan folder")
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = onRefresh) {
+                        Icon(Icons.Rounded.Refresh, contentDescription = "Rescan folder")
+                    }
+                    IconButton(onClick = { onSearchQueryChange(if (searchExpanded) "" else searchQuery) }) {
+                        Icon(
+                            if (searchExpanded) Icons.Rounded.Close else Icons.Rounded.Search,
+                            contentDescription = if (searchExpanded) "Close search" else "Search Your Media",
+                        )
+                    }
+                    IconButton(onClick = { /* controlled by the parent toolbar action */ }) {
+                        Icon(
+                            Icons.Rounded.FilterList,
+                            contentDescription = if (showUnmatched) "Showing unmatched" else "Unmatched items",
+                            tint = if (showUnmatched) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
             }
             LocalMediaFolderPicker(onScanResult = onScanResult, onError = onError)
-            OutlinedTextField(
-                value = searchQuery,
-                onValueChange = onSearchQueryChange,
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
-                label = { Text("Search local videos") },
-                placeholder = { Text("Search movies, series or episodes") },
-            )
+            if (searchExpanded) {
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = onSearchQueryChange,
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    label = { Text("Search Your Media") },
+                    placeholder = { Text("Search movies, series or episodes") },
+                )
+            }
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -119,11 +141,24 @@ internal fun LazyListScope.LocalMediaLibraryContent(
         entry.displayName.lowercase().contains(normalizedQuery) ||
             entry.hint?.title?.lowercase()?.contains(normalizedQuery) == true
     }
-    val entries = when (mediaFilter) {
+    val typedEntries = when (mediaFilter) {
         "Movies" -> searchedEntries.filter { it.hint?.isEpisode != true }
         "Series" -> searchedEntries.filter { it.hint?.isEpisode == true }
         else -> searchedEntries
     }
+    fun hasStrongMatch(entry: LocalMediaEntry): Boolean {
+        val hint = entry.hint ?: return false
+        val key = "${hint.title.lowercase()}|${hint.year ?: 0}|${if (hint.isEpisode) "tv" else "movie"}"
+        return matches[key].orEmpty().any { candidate ->
+            localMediaMatchConfidence(
+                sourceTitle = hint.title,
+                sourceYear = hint.year,
+                candidateTitle = candidate.name,
+                candidateYear = candidate.releaseInfo?.toIntOrNull(),
+            ) == LocalMediaMatchConfidence.STRONG
+        }
+    }
+    val entries = if (showUnmatched) typedEntries.filterNot(::hasStrongMatch) else typedEntries
     if (entries.isEmpty()) {
         item(key = "local-media-empty") {
             Text(
@@ -145,7 +180,7 @@ internal fun LazyListScope.LocalMediaLibraryContent(
             item(key = "local-series-${series.title.lowercase()}") {
                 LocalMediaSeriesHeader(
                     series = series,
-                    matches = matches,
+                    matches = if (showUnmatched) matches else emptyMap(),
                     onPreviewClick = onPreviewClick,
                     onSaveMatch = onSaveMatch,
                     savedMatchKeys = savedMatchKeys,
@@ -227,7 +262,7 @@ private fun LocalMediaSeasonSection(
                     onSaveMatch = onSaveMatch,
                     savedMatchKeys = savedMatchKeys,
                     onPlay = onPlay,
-                    showMatchCandidates = false,
+                    showMatchCandidates = showUnmatched,
                 )
             }
         }
