@@ -204,6 +204,24 @@ actual fun TelegramSettingsScreen(
                                     }
                                 }
                                 val state = downloads[video.fileId]
+                                if (matched != null && state != TelegramDownloadState.COMPLETE) {
+                                    Button(onClick = {
+                                        runCatching {
+                                            val streamUrl = TelegramTdlibPlatform.streamVideo(video.fileId)
+                                            onPlayVideo(
+                                                streamUrl,
+                                                matched.name,
+                                                matched.id,
+                                                matched.type,
+                                                matched.poster,
+                                            )
+                                        }.onFailure {
+                                            error = it.message ?: "Could not start Telegram streaming"
+                                        }
+                                    }) {
+                                        Text("Stream in NuvioMS · download while playing")
+                                    }
+                                }
                                 if (state == TelegramDownloadState.COMPLETE && !video.localPath.isNullOrBlank()) {
                                     Button(onClick = {
                                         if (matched == null) {
