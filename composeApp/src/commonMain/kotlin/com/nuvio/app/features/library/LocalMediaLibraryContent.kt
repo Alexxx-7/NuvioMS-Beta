@@ -234,38 +234,20 @@ internal fun LazyListScope.LocalMediaLibraryContent(
             fun hasStrongMatch(entry: LocalMediaEntry): Boolean {
                 val hint = entry.hint ?: return false
                 val expectedType = if (hint.isEpisode) "series" else "movie"
-                // Search results can be indexed under a provider-normalized year/title key.
-                // Resolve by the actual metadata title as well, so a valid series match is not
-                // lost merely because the local filename has no year or a different year token.
-                val candidates = matches.values.asSequence()
-                    .flatten()
+                // Classification must use the result set for this exact filename query.
+                // Scanning every query's results and requiring an exact display-title match
+                // incorrectly leaves a successfully resolved series in Unmatched when TMDB
+                // returns a localized/alternate display title.
+                val queryKey = "${hint.title.lowercase()}|${hint.year ?: 0}|${if (hint.isEpisode) "tv" else "movie"}"
+                val candidates = matches[queryKey].orEmpty()
                     .filter { it.type.equals(expectedType, ignoreCase = true) }
-                    .filter { normalizeLocalMediaMatchTitle(it.name) == normalizeLocalMediaMatchTitle(hint.title) }
                     .distinctBy { "${it.type}|${it.id}" }
-                    .toList()
-                // Series cards already expose these exact-title metadata candidates
-                // (poster + details). Keep their classification consistent with that UI:
-                // a resolved series title belongs in Matched even when the filename year
-                // differs from, or omits, the provider release year.
-                if (hint.isEpisode && candidates.isNotEmpty()) return true
+                if (candidates.isEmpty()) return false
 
-                if (candidates.any { "${it.type}|${it.id}" in savedMatchKeys }) return true
-
-                val exactTitleMatches = candidates.filter {
-                    normalizeLocalMediaMatchTitle(it.name) == normalizeLocalMediaMatchTitle(hint.title)
-                }
-                if (exactTitleMatches.any {
-                        localMediaMatchConfidence(
-                            sourceTitle = hint.title,
-                            sourceYear = hint.year,
-                            candidateTitle = it.name,
-                            candidateYear = localMediaReleaseYear(it.releaseInfo),
-                        ) == LocalMediaMatchConfidence.STRONG
-                    }
-                ) return true
-
-                return exactTitleMatches.size == 1 &&
-                    localMediaReleaseYear(exactTitleMatches.single().releaseInfo) == null
+                // A result from the matching TMDB media-type query is the resolved metadata
+                // used by the poster/details UI. Keep Movies and Series classification aligned
+                // with that UI instead of re-testing the provider's display title.
+                return true
             }
             val visibleEntries = if (showUnmatched) {
                 typedEntries.filterNot(::hasStrongMatch)
