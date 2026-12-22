@@ -93,6 +93,18 @@ jobs:
             touch local.properties
           fi
 
+      - name: Validate Nuvio account backend configuration
+        shell: bash
+        run: |
+          URL_PRESENT=$(grep -Eq '^[[:space:]]*NUVIO_SUPABASE_URL[[:space:]]*=[[:space:]]*https?://' local.properties && echo yes || echo no)
+          KEY_PRESENT=$(grep -Eq '^[[:space:]]*NUVIO_SUPABASE_ANON_KEY[[:space:]]*=[[:space:]]*[^[:space:]]+' local.properties && echo yes || echo no)
+          echo "Nuvio account backend URL configured: $URL_PRESENT"
+          echo "Nuvio account publishable key configured: $KEY_PRESENT"
+          if [ "$URL_PRESENT" != "yes" ] || [ "$KEY_PRESENT" != "yes" ]; then
+            echo "::error::Nuvio account login cannot work in this APK until NUVIO_SUPABASE_URL and NUVIO_SUPABASE_ANON_KEY are added to the NUVIO_LOCAL_PROPERTIES_BASE64 repository secret."
+            exit 1
+          fi
+
       - name: Build Android beta APK
         run: ./gradlew :androidApp:assembleFullDebug -Pnuvio.android.distribution=full -Pnuvio.ios.distribution=appstore --stacktrace
 
