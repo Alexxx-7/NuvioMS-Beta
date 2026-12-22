@@ -494,6 +494,9 @@ kotlin {
         }
         androidMain {
             kotlin.srcDir(project.file(androidDistributionSourceDir))
+            // TDLib ships its official Java API alongside the Android JNI library.
+            // Explicitly expose the staged Java source root to the KMP Android compiler.
+            kotlin.srcDir(project.file("src/androidMain/java"))
             if (androidDistribution == "full") {
                 kotlin.srcDir(fullCommonSourceDir)
             }
