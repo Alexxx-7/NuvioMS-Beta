@@ -55,6 +55,40 @@ object TmdbMetadataService {
     private val backdropCache = linkedMapOf<String, String?>()
     private val backdropCacheMutex = Mutex()
     private val backdropRequests = Semaphore(4)
+    private val logoCache = linkedMapOf<String, String?>()
+    private val logoCacheMutex = Mutex()
+    private val logoRequests = Semaphore(4)
+
+    /**
+     * Resolves the actual TMDB title-logo artwork for the stream-selection header.
+     * This is intentionally a fallback: metadata-provided logos are used immediately.
+     */
+    suspend fun fetchLocalizedLogo(id: String, type: String, language: String): String? =
+        withContext(Dispatchers.Default) {
+            val mediaType = TmdbService.normalizeMediaType(type)
+            if (mediaType != "movie" && mediaType != "tv") return@withContext null
+            val normalizedLanguage = normalizeTmdbLanguage(language)
+            logoRequests.withPermit {
+                val tmdbId = TmdbService.ensureTmdbId(id, mediaType) ?: return@withPermit null
+                val cacheKey = "$tmdbId:$mediaType:$normalizedLanguage"
+                logoCacheMutex.withLock {
+                    if (logoCache.containsKey(cacheKey)) return@withPermit logoCache[cacheKey]
+                }
+                val images = fetch<TmdbImagesResponse>(
+                    endpoint = "$mediaType/$tmdbId/images",
+                    query = mapOf("include_image_language" to tmdbImageLanguages(normalizedLanguage)),
+                ) ?: return@withPermit null
+                val logo = buildImageUrl(
+                    images.logos.selectBestLocalizedImagePath(normalizedLanguage),
+                    "w500",
+                )
+                logoCacheMutex.withLock {
+                    logoCache[cacheKey] = logo
+                    if (logoCache.size > 256) logoCache.remove(logoCache.keys.first())
+                }
+                logo
+            }
+        }
 
     suspend fun fetchLocalizedBackdrop(id: String, type: String, language: String): String? =
         withContext(Dispatchers.Default) {

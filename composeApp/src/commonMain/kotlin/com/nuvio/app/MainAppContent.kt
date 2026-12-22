@@ -1087,11 +1087,7 @@ internal fun MainAppContent(
                 }
             }
 
-            if (!PlaybackAvailability.current().canStream(type, videoId)) {
-                NuvioToastController.show(playbackUnavailableMessage)
-                return
-            }
-
+            // Always open source selection: a matching Local file may be the only available source.
             val streamLaunchId = StreamLaunchStore.put(
                 StreamLaunch(
                     profileId = activePlaybackProfileId,

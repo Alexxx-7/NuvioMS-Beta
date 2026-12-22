@@ -184,7 +184,7 @@ actual fun PlatformPlayerSurface(
         mutableStateOf(requestedEngine.initialAndroidEngine())
     }
     val mpvSourceUrl = if (isLocalLibraryUri && activeEngine == ResolvedAndroidPlaybackEngine.Libmpv) {
-        localFallbackDescriptor.value?.let { "/proc/self/fd/${it.fd}" } ?: sourceUrl
+        localFallbackDescriptor.value?.let { "fd://${it.fd}" } ?: sourceUrl
     } else {
         sourceUrl
     }

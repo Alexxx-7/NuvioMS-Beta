@@ -43,6 +43,9 @@ import com.nuvio.app.features.servers.ServerPlayback
 import com.nuvio.app.features.servers.serverPlaybackMessage
 import com.nuvio.app.features.usenet.BUILT_IN_USENET_GROUP_ID
 import com.nuvio.app.features.usenet.UsenetPlayback
+import com.nuvio.app.features.tmdb.TmdbMetadataService
+import com.nuvio.app.features.tmdb.TmdbSettingsRepository
+import kotlinx.coroutines.withTimeoutOrNull
 import com.nuvio.app.features.streams.StreamBehaviorHints
 import com.nuvio.app.features.streams.StreamItem
 import com.nuvio.app.features.streams.StreamLaunchStore
@@ -97,6 +100,27 @@ internal fun StreamDestination(
         return
     }
     val pauseDescription = launch.pauseDescription
+    var titleLogo by remember(route.launchId) { mutableStateOf(launch.logo) }
+    LaunchedEffect(
+        route.launchId,
+        launch.logo,
+        launch.parentMetaId,
+        launch.videoId,
+        launch.type,
+        launch.parentMetaType,
+    ) {
+        titleLogo = launch.logo
+        if (!launch.logo.isNullOrBlank()) return@LaunchedEffect
+        TmdbSettingsRepository.ensureLoaded()
+        val tmdbId = launch.parentMetaId?.takeIf(String::isNotBlank) ?: launch.videoId
+        titleLogo = withTimeoutOrNull(5_000L) {
+            TmdbMetadataService.fetchLocalizedLogo(
+                id = tmdbId,
+                type = launch.parentMetaType ?: launch.type,
+                language = TmdbSettingsRepository.snapshot().language,
+            )
+        }
+    }
     var localMediaEntry by remember(route.launchId) { mutableStateOf<LocalMediaEntry?>(null) }
     LaunchedEffect(route.launchId, launch.title, launch.seasonNumber, launch.episodeNumber) {
         localMediaEntry = null
@@ -248,7 +272,7 @@ internal fun StreamDestination(
             sourceHeaders = emptyMap(),
             sourceResponseHeaders = emptyMap(),
             streamType = stream.streamType,
-            logo = launch.logo,
+            logo = titleLogo,
             poster = launch.poster,
             background = launch.background,
             seasonNumber = launch.seasonNumber,
@@ -375,7 +399,7 @@ internal fun StreamDestination(
                     sourceResponseHeaders = emptyMap(),
                     externalSubtitles = prepared.externalSubtitles,
                     streamType = prepared.streamType,
-                    logo = launch.logo,
+                    logo = titleLogo,
                     poster = launch.poster,
                     background = launch.background,
                     seasonNumber = launch.seasonNumber,
@@ -452,7 +476,7 @@ internal fun StreamDestination(
                 sourceResponseHeaders = sanitizePlaybackResponseHeaders(cached.responseHeaders),
                 externalSubtitles = emptyList(),
                 streamType = cached.streamType,
-                logo = launch.logo,
+                logo = titleLogo,
                 poster = launch.poster,
                 background = launch.background,
                 seasonNumber = launch.seasonNumber,
@@ -691,7 +715,7 @@ internal fun StreamDestination(
             sourceResponseHeaders = sanitizePlaybackResponseHeaders(stream.behaviorHints.proxyHeaders?.response),
             externalSubtitles = stream.externalSubtitles,
             streamType = stream.streamType,
-            logo = launch.logo,
+            logo = titleLogo,
             poster = launch.poster,
             background = launch.background,
             seasonNumber = launch.seasonNumber,
@@ -938,7 +962,7 @@ internal fun StreamDestination(
             sourceResponseHeaders = sanitizePlaybackResponseHeaders(stream.behaviorHints.proxyHeaders?.response),
             externalSubtitles = stream.externalSubtitles,
             streamType = stream.streamType,
-            logo = launch.logo,
+            logo = titleLogo,
             poster = launch.poster,
             background = launch.background,
             seasonNumber = launch.seasonNumber,
@@ -1019,7 +1043,7 @@ internal fun StreamDestination(
                 parentMetaId = launch.parentMetaId ?: effectiveVideoId,
                 parentMetaType = launch.parentMetaType ?: launch.type,
                 title = launch.title,
-                logo = launch.logo,
+                logo = titleLogo,
                 poster = launch.poster,
                 background = launch.background,
                 seasonNumber = launch.seasonNumber,
@@ -1038,7 +1062,7 @@ internal fun StreamDestination(
                         title = launch.title,
                         sourceUrl = entry.uri,
                         externalSubtitles = LocalMediaPlatform.findSiblingSubtitles(entry.uri, entry.displayName),
-                        logo = launch.logo,
+                        logo = titleLogo,
                         poster = launch.poster,
                         background = launch.background,
                         seasonNumber = launch.seasonNumber,
