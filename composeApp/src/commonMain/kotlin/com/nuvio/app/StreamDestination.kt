@@ -324,11 +324,11 @@ internal fun StreamDestination(
 
     var reuseHandled by rememberSaveable(launch.videoId, effectiveVideoId) { mutableStateOf(false) }
     var reuseNavigated by remember { mutableStateOf(false) }
-    LaunchedEffect(effectiveVideoId, hasResolvedVideoId, playerSettings.streamReuseLastLinkEnabled, launch.manualSelection) {
+    LaunchedEffect(effectiveVideoId, hasResolvedVideoId, playerSettings.streamReuseLastLinkEnabled, true) {
         if (!hasResolvedVideoId) return@LaunchedEffect
         if (reuseHandled) return@LaunchedEffect
         reuseHandled = true
-        if (launch.manualSelection) return@LaunchedEffect
+        if (true) return@LaunchedEffect
         if (!playerSettings.streamReuseLastLinkEnabled) return@LaunchedEffect
         val cacheKey = StreamLinkCacheRepository.contentKey(
             type = launch.type,
@@ -519,17 +519,17 @@ internal fun StreamDestination(
         videoId = effectiveVideoId,
         season = launch.seasonNumber,
         episode = launch.episodeNumber,
-        manualSelection = launch.manualSelection,
+        manualSelection = true,
     )
     val showLoadingScreen = autoPlayNavigationStarted || resolvingDebridStream || resolvingYouTubeStream || preparingServerStream || streamsUiState.shouldShowAutoPlayLoading(
         expectedRequestToken = expectedStreamsRequestToken,
         settings = playerSettings,
-        manualSelection = launch.manualSelection,
+        manualSelection = true,
     )
     val useLandscapeLoading = autoPlayNavigationStarted || streamsUiState.shouldUseLandscapeAutoPlayLoading(
         expectedRequestToken = expectedStreamsRequestToken,
         settings = playerSettings,
-        manualSelection = launch.manualSelection,
+        manualSelection = true,
     )
     SideEffect { onLandscapeLoadingChanged(useLandscapeLoading) }
 
@@ -563,10 +563,10 @@ internal fun StreamDestination(
         expectedStreamsRequestToken,
         reuseHandled,
         reuseNavigated,
-        launch.manualSelection,
+        true,
     ) {
         if (!reuseHandled) return@LaunchedEffect
-        if (launch.manualSelection) return@LaunchedEffect
+        if (true) return@LaunchedEffect
         if (reuseNavigated) return@LaunchedEffect
         if (autoPlayHandled) return@LaunchedEffect
         if (streamsUiState.requestToken != expectedStreamsRequestToken) return@LaunchedEffect
@@ -613,7 +613,7 @@ internal fun StreamDestination(
                             parentMetaId = launch.parentMetaId,
                             season = launch.seasonNumber,
                             episode = launch.episodeNumber,
-                            manualSelection = launch.manualSelection,
+                            manualSelection = true,
                         )
                     }
                     return@LaunchedEffect
@@ -852,7 +852,7 @@ internal fun StreamDestination(
                                 parentMetaId = launch.parentMetaId,
                                 season = launch.seasonNumber,
                                 episode = launch.episodeNumber,
-                                manualSelection = launch.manualSelection,
+                                manualSelection = true,
                             )
                         }
                     }
@@ -1028,7 +1028,7 @@ internal fun StreamDestination(
                 episodeThumbnail = launch.episodeThumbnail,
                 resumePositionMs = launch.resumePositionMs,
                 resumeProgressFraction = launch.resumeProgressFraction,
-                manualSelection = launch.manualSelection,
+                manualSelection = true,
                 startFromBeginning = launch.startFromBeginning,
                 localMediaEntry = localMediaEntry,
                 onLocalMediaSelected = {

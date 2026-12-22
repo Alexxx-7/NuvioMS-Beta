@@ -20,6 +20,9 @@ actual object LocalMediaPlatform {
     private const val preferencesName = "nuvio_local_media"
     private const val folderUriKey = "tree_uri"
     private var appContext: Context? = null
+    private var cachedScanResult: LocalMediaScanResult? = null
+    private var cachedScanAtMillis: Long = 0L
+    private const val scanCacheTtlMillis = 30_000L
 
     fun initialize(context: Context) {
         appContext = context.applicationContext
@@ -31,6 +34,8 @@ actual object LocalMediaPlatform {
             ?.let(Uri::parse)
 
     fun rememberTreeUri(uri: Uri) {
+        cachedScanResult = null
+        cachedScanAtMillis = 0L
         appContext?.getSharedPreferences(preferencesName, Context.MODE_PRIVATE)
             ?.edit()
             ?.putString(folderUriKey, uri.toString())
@@ -85,6 +90,8 @@ actual object LocalMediaPlatform {
     actual suspend fun scanSavedFolder(): LocalMediaScanResult? = withContext(Dispatchers.IO) {
         val context = appContext ?: return@withContext null
         val treeUri = savedTreeUri() ?: return@withContext null
+        val now = System.currentTimeMillis()
+        cachedScanResult?.takeIf { now - cachedScanAtMillis < scanCacheTtlMillis }?.let { return@withContext it }
         scanTree(context, treeUri)
     }
 
@@ -145,7 +152,10 @@ actual object LocalMediaPlatform {
             }
 
             walk(rootId, 0)
-            LocalMediaScanResult(rootName, entries.sortedBy { it.displayName.lowercase() })
+            LocalMediaScanResult(rootName, entries.sortedBy { it.displayName.lowercase() }).also { result ->
+                cachedScanResult = result
+                cachedScanAtMillis = System.currentTimeMillis()
+            }
         }
 
     private fun queryDocumentName(context: Context, uri: Uri): String? {
