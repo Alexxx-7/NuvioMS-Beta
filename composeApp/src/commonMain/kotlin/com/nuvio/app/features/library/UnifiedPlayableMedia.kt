@@ -95,3 +95,16 @@ internal fun resolveUnifiedPlayableEpisode(
 
 internal fun normalizePlayableSeriesTitle(value: String): String =
     value.trim().lowercase().filter { it.isLetterOrDigit() }
+
+internal fun resolveUnifiedPlayableMovie(
+    catalog: List<UnifiedPlayableMedia>,
+    movieTitle: String,
+): UnifiedPlayableMedia? {
+    val normalizedTitle = normalizePlayableSeriesTitle(movieTitle)
+    if (normalizedTitle.isBlank()) return null
+    return catalog.firstOrNull { media ->
+        media.seasonNumber == null &&
+            media.episodeNumber == null &&
+            normalizePlayableSeriesTitle(media.title) == normalizedTitle
+    }
+}
