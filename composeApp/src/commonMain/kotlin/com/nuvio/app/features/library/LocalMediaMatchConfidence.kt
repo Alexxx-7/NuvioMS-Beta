@@ -13,9 +13,9 @@ internal fun localMediaMatchConfidence(
     candidateTitle: String,
     candidateYear: Int?,
 ): LocalMediaMatchConfidence {
-    fun normalize(value: String) = value.trim().lowercase().filter(Char::isLetterOrDigit)
-    val normalizedSource = normalize(sourceTitle)
-    if (normalizedSource.isBlank() || normalizedSource != normalize(candidateTitle)) {
+    val normalizedSource = normalizeLocalMediaMatchTitle(sourceTitle)
+    val normalizedCandidate = normalizeLocalMediaMatchTitle(candidateTitle)
+    if (normalizedSource.isBlank() || normalizedSource != normalizedCandidate) {
         return LocalMediaMatchConfidence.REVIEW
     }
     if (sourceYear == null) return LocalMediaMatchConfidence.TITLE_ONLY
