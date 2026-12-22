@@ -1149,6 +1149,7 @@ internal fun MainAppContent(
             seriesTitle: String,
             seasonNumber: Int?,
             episodeNumber: Int?,
+            videoId: String?,
         ): Boolean {
             if (seasonNumber == null || episodeNumber == null) return false
 
@@ -1164,6 +1165,7 @@ internal fun MainAppContent(
                 seriesTitle = seriesTitle,
                 seasonNumber = seasonNumber,
                 episodeNumber = episodeNumber,
+                videoId = videoId,
             ) ?: return false
 
             return when (playable.source) {
@@ -1184,7 +1186,7 @@ internal fun MainAppContent(
             { type, videoId, parentMetaId, parentMetaType, title, logo, poster, background, seasonNumber, episodeNumber, episodeTitle, episodeThumbnail, pauseDescription, resumePositionMs ->
                 coroutineScope.launch {
                     val localHandled = if (type.lowercase() in setOf("series", "tv") && seasonNumber != null && episodeNumber != null) {
-                        openMatchingLocalEpisode(parentMetaId, title, seasonNumber, episodeNumber)
+                        openMatchingLocalEpisode(parentMetaId, title, seasonNumber, episodeNumber, videoId)
                     } else {
                         false
                     }
@@ -1216,7 +1218,7 @@ internal fun MainAppContent(
             { type, videoId, parentMetaId, parentMetaType, title, logo, poster, background, seasonNumber, episodeNumber, episodeTitle, episodeThumbnail, pauseDescription, resumePositionMs ->
                 coroutineScope.launch {
                     val localHandled = if (type.lowercase() in setOf("series", "tv") && seasonNumber != null && episodeNumber != null) {
-                        openMatchingLocalEpisode(parentMetaId, title, seasonNumber, episodeNumber)
+                        openMatchingLocalEpisode(parentMetaId, title, seasonNumber, episodeNumber, videoId)
                     } else {
                         false
                     }
