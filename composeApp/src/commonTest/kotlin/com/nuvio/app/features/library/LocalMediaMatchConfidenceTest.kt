@@ -25,6 +25,26 @@ class LocalMediaMatchConfidenceTest {
     }
 
     @Test
+    fun resolvedSeriesMetadataCountsAsMatched() {
+        assertEquals(true, hasLocalMediaMetadataResult(isEpisode = true, candidateTypes = listOf("series")))
+    }
+
+    @Test
+    fun resolvedMovieMetadataCountsAsMatched() {
+        assertEquals(true, hasLocalMediaMetadataResult(isEpisode = false, candidateTypes = listOf("movie")))
+    }
+
+    @Test
+    fun wrongMediaTypeDoesNotCountAsMatched() {
+        assertEquals(false, hasLocalMediaMetadataResult(isEpisode = true, candidateTypes = listOf("movie")))
+    }
+
+    @Test
+    fun emptyMetadataResultsRemainUnmatched() {
+        assertEquals(false, hasLocalMediaMetadataResult(isEpisode = true, candidateTypes = emptyList()))
+    }
+
+    @Test
     fun differentTitleNeedsManualReview() {
         assertEquals(LocalMediaMatchConfidence.REVIEW, localMediaMatchConfidence("Alien", 1979, "Aliens", 1986))
     }
