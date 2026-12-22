@@ -57,6 +57,9 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
     dockPartyPanel: Boolean,
 ) {
     val runtime = this
+    val requestExternalSubtitle = PlayerExternalSubtitlePicker { subtitle ->
+        externalSubtitles = (externalSubtitles.filterNot { it.url == subtitle.url } + subtitle)
+    }
     val isInPip = rememberIsInPictureInPicture()
     val displayedPositionMs = scrubbingPositionMs ?: playbackSnapshot.positionMs
     val isEpisode = activeSeasonNumber != null && activeEpisodeNumber != null
@@ -742,6 +745,7 @@ private fun PlayerScreenRuntime.RenderPlayerModals(displayedPositionMs: Long) {
             subtitleSyncPanel = null
             showSubtitleModal = false
         },
+        onPickExternalSubtitle = requestExternalSubtitle,
         showVideoSettingsModal = showVideoSettingsModal,
         playerSettings = playerSettingsUiState,
         onVideoSettingsChanged = {
