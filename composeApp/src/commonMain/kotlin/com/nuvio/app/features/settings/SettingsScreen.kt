@@ -1226,7 +1226,7 @@ private fun TabletSettingsScreen(
                         onUsenetClick = { onPageChange(SettingsPage.Usenet) },
                         onTelegramClick = { onPageChange(SettingsPage.Telegram) },
                     )
-                    SettingsPage.Telegram -> TelegramSettingsScreen()
+                    SettingsPage.Telegram -> item { TelegramSettingsScreen() }
                     SettingsPage.TmdbEnrichment -> tmdbSettingsContent(
                         isTablet = true,
                         settings = tmdbSettings,
