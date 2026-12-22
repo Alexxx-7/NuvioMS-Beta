@@ -8,10 +8,9 @@ import com.nuvio.app.features.streams.StreamLinkCacheRepository
 import kotlinx.coroutines.launch
 
 internal fun PlayerScreenRuntime.fetchAddonSubtitlesForActiveItem() {
-    if ((activeSourceUrl.startsWith("file:", ignoreCase = true) || activeSourceUrl.startsWith("content:", ignoreCase = true)) && externalSubtitles.isNotEmpty()) {
-        SubtitleRepository.clear()
-        return
-    }
+    // Local-library and completed-download items still have metadata IDs; allow addon
+    // subtitle lookup for them just like provider streams. A local URI is not a reason
+    // to suppress OpenSubtitles.
     // Without a network the addon lookup can only hang; keep the local state untouched.
     if (isNetworkOffline()) return
     val type = activeAddonSubtitleType.takeIf { it.isNotBlank() } ?: return
