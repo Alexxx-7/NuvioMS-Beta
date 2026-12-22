@@ -853,17 +853,10 @@ private fun LibrarySourceSwitch(
             onClick = { onModeSelected(LibraryViewMode.Cloud) },
         )
         LibraryChip(
-            label = "Local Media",
+            label = "Your Media",
             selected = selectedMode == LibraryViewMode.LocalMedia,
             onClick = { onLocalMediaSelected(LibraryViewMode.LocalMedia) },
         )
-        if (onDownloadsClick != null) {
-            LibraryChip(
-                label = stringResource(Res.string.compose_settings_root_downloads_title),
-                selected = false,
-                onClick = onDownloadsClick,
-            )
-        }
         if (showServers) {
             LibraryChip(
                 label = stringResource(Res.string.library_source_servers),
