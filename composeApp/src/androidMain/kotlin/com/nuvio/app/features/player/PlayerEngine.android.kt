@@ -420,8 +420,10 @@ private fun ExoPlayerSurface(
         if (loopbackSource && playerSettings.vodCacheEnabled && !useYoutubeChunkedPlayback && !adaptive) {
             Log.i(TAG, "Skipping VOD cache for loopback playback")
         }
+        val isLocalUri = sourceUrl.startsWith("content://", ignoreCase = true) ||
+            sourceUrl.startsWith("file://", ignoreCase = true)
         val media = if (
-            !useVodCacheForSource(
+            isLocalUri || !useVodCacheForSource(
                 vodCacheEnabled = playerSettings.vodCacheEnabled,
                 youtubeChunked = useYoutubeChunkedPlayback,
                 adaptive = adaptive,
