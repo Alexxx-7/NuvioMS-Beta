@@ -231,54 +231,58 @@ internal fun LazyListScope.LocalMediaLibraryContent(
         }
     }
 
-    val allEntries = result?.entries.orEmpty()
-    val normalizedQuery = normalizeLocalMediaMatchTitle(searchQuery)
-    val searchedEntries = if (normalizedQuery.isEmpty()) allEntries else allEntries.filter { entry ->
-        normalizeLocalMediaMatchTitle(entry.displayName).contains(normalizedQuery) ||
-            entry.hint?.title?.let(::normalizeLocalMediaMatchTitle)?.contains(normalizedQuery) == true
-    }
-    val typedEntries = when (mediaFilter) {
-        "Movies" -> searchedEntries.filter { it.hint?.isEpisode != true }
-        "Series" -> searchedEntries.filter { it.hint?.isEpisode == true }
-        else -> searchedEntries
-    }
-    fun hasStrongMatch(entry: LocalMediaEntry): Boolean {
-        val hint = entry.hint ?: return false
-        val key = "${hint.title.lowercase()}|${hint.year ?: 0}|${if (hint.isEpisode) "tv" else "movie"}"
-        val expectedType = if (hint.isEpisode) "series" else "movie"
-        val candidates = matches[key].orEmpty().filter { it.type.equals(expectedType, ignoreCase = true) }
-        if (candidates.any { "${it.type}|${it.id}" in savedMatchKeys }) return true
-
-        val exactTitleMatches = candidates.filter {
-            normalizeLocalMediaMatchTitle(it.name) == normalizeLocalMediaMatchTitle(hint.title)
+    val filteredEntries = remember(result, matches, searchQuery, mediaFilter, showUnmatched, savedMatchKeys) {
+        val allEntries = result?.entries.orEmpty()
+        val normalizedQuery = normalizeLocalMediaMatchTitle(searchQuery)
+        val searchedEntries = if (normalizedQuery.isEmpty()) allEntries else allEntries.filter { entry ->
+            normalizeLocalMediaMatchTitle(entry.displayName).contains(normalizedQuery) ||
+                entry.hint?.title?.let(::normalizeLocalMediaMatchTitle)?.contains(normalizedQuery) == true
         }
-        if (exactTitleMatches.any {
-                localMediaMatchConfidence(
-                    sourceTitle = hint.title,
-                    sourceYear = hint.year,
-                    candidateTitle = it.name,
-                    candidateYear = localMediaReleaseYear(it.releaseInfo),
-                ) == LocalMediaMatchConfidence.STRONG
-            }
-        ) return true
+        val typedEntries = when (mediaFilter) {
+            "Movies" -> searchedEntries.filter { it.hint?.isEpisode != true }
+            "Series" -> searchedEntries.filter { it.hint?.isEpisode == true }
+            else -> searchedEntries
+        }
+        fun hasStrongMatch(entry: LocalMediaEntry): Boolean {
+            val hint = entry.hint ?: return false
+            val key = "${hint.title.lowercase()}|${hint.year ?: 0}|${if (hint.isEpisode) "tv" else "movie"}"
+            val expectedType = if (hint.isEpisode) "series" else "movie"
+            val candidates = matches[key].orEmpty().filter { it.type.equals(expectedType, ignoreCase = true) }
+            if (candidates.any { "${it.type}|${it.id}" in savedMatchKeys }) return true
 
-        // A unique exact title with no usable metadata year is still a match candidate.
-        // Multiple same-title results stay in Unmatched for review instead of guessing.
-        return exactTitleMatches.size == 1 &&
-            localMediaReleaseYear(exactTitleMatches.single().releaseInfo) == null
+            val exactTitleMatches = candidates.filter {
+                normalizeLocalMediaMatchTitle(it.name) == normalizeLocalMediaMatchTitle(hint.title)
+            }
+            if (exactTitleMatches.any {
+                    localMediaMatchConfidence(
+                        sourceTitle = hint.title,
+                        sourceYear = hint.year,
+                        candidateTitle = it.name,
+                        candidateYear = localMediaReleaseYear(it.releaseInfo),
+                    ) == LocalMediaMatchConfidence.STRONG
+                }
+            ) return true
+
+            return exactTitleMatches.size == 1 &&
+                localMediaReleaseYear(exactTitleMatches.single().releaseInfo) == null
+        }
+        val visibleEntries = if (showUnmatched) {
+            typedEntries.filterNot(::hasStrongMatch)
+        } else {
+            typedEntries.filter(::hasStrongMatch)
+        }
+        Triple(allEntries, searchedEntries.isNotEmpty(), visibleEntries)
     }
-    val entries = if (showUnmatched) {
-        typedEntries.filterNot(::hasStrongMatch)
-    } else {
-        typedEntries.filter(::hasStrongMatch)
-    }
+    val allEntries = filteredEntries.first
+    val hasSearchResults = filteredEntries.second
+    val entries = filteredEntries.third
     if (entries.isEmpty()) {
         item(key = "local-media-empty") {
             Text(
                 when {
                     result == null -> "No folder selected yet."
                     allEntries.isEmpty() -> "No video files found in this folder."
-                    mediaFilter != "All" && searchedEntries.isNotEmpty() ->
+                    mediaFilter != "All" && hasSearchResults ->
                         "No ${mediaFilter.lowercase()} match the current search."
                     showUnmatched -> "No unmatched videos found."
                     else -> "No matched videos found yet. Open Unmatched to review files that need matching."
