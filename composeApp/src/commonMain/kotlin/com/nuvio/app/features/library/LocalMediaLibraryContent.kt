@@ -233,10 +233,10 @@ internal fun LazyListScope.LocalMediaLibraryContent(
     }
 
     val allEntries = result?.entries.orEmpty()
-    val normalizedQuery = searchQuery.trim().lowercase()
+    val normalizedQuery = normalizeLocalMediaMatchTitle(searchQuery)
     val searchedEntries = if (normalizedQuery.isEmpty()) allEntries else allEntries.filter { entry ->
-        entry.displayName.lowercase().contains(normalizedQuery) ||
-            entry.hint?.title?.lowercase()?.contains(normalizedQuery) == true
+        normalizeLocalMediaMatchTitle(entry.displayName).contains(normalizedQuery) ||
+            entry.hint?.title?.let(::normalizeLocalMediaMatchTitle)?.contains(normalizedQuery) == true
     }
     val typedEntries = when (mediaFilter) {
         "Movies" -> searchedEntries.filter { it.hint?.isEpisode != true }
