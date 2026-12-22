@@ -73,11 +73,11 @@ internal object TelegramLocalStreamServer {
                 val metadataDeadline = System.currentTimeMillis() + 30_000L
                 while (currentEntry.totalBytes <= 0L && System.currentTimeMillis() < metadataDeadline) {
                     synchronized(lock) { lock.wait(500L) }
-                    currentEntry = TelegramTdlibPlatform.streamSnapshot(fileId) ?: break
+                    currentEntry = TelegramTdlibPlatform.streamSnapshot(entry.fileId) ?: currentEntry
                 }
                 val total = currentEntry.totalBytes
                 if (total <= 0L) {
-                    respond(client, 503, "Service Unavailable", "Retry-After: 2\\r\\n")
+                    respond(client, 503, "Service Unavailable", "Retry-After: 2\r\n")
                     return
                 }
                 val requested = rangeHeader?.removePrefix("bytes=")
