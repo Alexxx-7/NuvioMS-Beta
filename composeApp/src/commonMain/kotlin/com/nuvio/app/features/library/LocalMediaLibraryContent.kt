@@ -23,7 +23,6 @@ import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.ArrowDropDown
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.FilterList
 import androidx.compose.material3.Icon
@@ -31,6 +30,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.TextButton
+import com.nuvio.app.core.ui.NuvioDropdownChip
+import com.nuvio.app.core.ui.NuvioDropdownOption
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -76,7 +77,6 @@ internal fun LazyListScope.LocalMediaLibraryContent(
 ) {
     item(key = "local-media-toolbar") {
         var menuExpanded by rememberSaveable { mutableStateOf(false) }
-        var mediaFilterExpanded by rememberSaveable { mutableStateOf(false) }
         var pickerRequested by rememberSaveable { mutableStateOf(false) }
         Column(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
@@ -185,40 +185,18 @@ internal fun LazyListScope.LocalMediaLibraryContent(
                     placeholder = { Text("Search movies, series or episodes") },
                 )
             }
-            Box {
-                Surface(
-                    shape = MaterialTheme.shapes.large,
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                ) {
-                    TextButton(onClick = { mediaFilterExpanded = true }) {
-                        Text(mediaFilter, color = MaterialTheme.colorScheme.onSurface)
-                        Icon(
-                            Icons.Rounded.ArrowDropDown,
-                            contentDescription = "Choose media type",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-                DropdownMenu(
-                    expanded = mediaFilterExpanded,
-                    onDismissRequest = { mediaFilterExpanded = false },
-                ) {
-                    listOf("All", "Movies", "Series").forEach { filter ->
-                        DropdownMenuItem(
-                            text = { Text(filter) },
-                            leadingIcon = {
-                                if (mediaFilter == filter) {
-                                    Icon(Icons.Rounded.Check, contentDescription = "Selected")
-                                }
-                            },
-                            onClick = {
-                                onMediaFilterChange(filter)
-                                mediaFilterExpanded = false
-                            },
-                        )
-                    }
-                }
-            }
+            NuvioDropdownChip(
+                title = "Media type",
+                label = mediaFilter,
+                selectedKey = mediaFilter,
+                options = listOf(
+                    NuvioDropdownOption(key = "All", label = "All"),
+                    NuvioDropdownOption(key = "Movies", label = "Movies"),
+                    NuvioDropdownOption(key = "Series", label = "Series"),
+                ),
+                enabled = true,
+                onSelected = { option -> onMediaFilterChange(option.key) },
+            )
             if (!error.isNullOrBlank()) {
                 Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
             }
