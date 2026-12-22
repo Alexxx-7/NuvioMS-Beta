@@ -102,7 +102,13 @@ internal fun LazyListScope.LocalMediaLibraryContent(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                TextButton(onClick = {}) { Text("Local") }
+                Text(
+                    "Local",
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                    color = MaterialTheme.colorScheme.primary,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
+                )
                 if (onDownloadsClick != null) {
                     TextButton(onClick = onDownloadsClick) { Text("Downloads") }
                 }
@@ -280,7 +286,7 @@ private fun LocalMediaSeasonSection(
                     onSaveMatch = onSaveMatch,
                     savedMatchKeys = savedMatchKeys,
                     onPlay = onPlay,
-                    showMatchCandidates = showUnmatched,
+                    showMatchCandidates = showMatchCandidates,
                 )
             }
         }
