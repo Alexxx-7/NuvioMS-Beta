@@ -93,6 +93,19 @@ jobs:
             touch local.properties
           fi
 
+          # Use Nuvio's documented public API by default. A complete custom
+          # backend supplied through NUVIO_LOCAL_PROPERTIES_BASE64 takes priority.
+          HAS_URL=$(grep -Eq '^[[:space:]]*NUVIO_SUPABASE_URL[[:space:]]*=[[:space:]]*https?://' local.properties && echo yes || echo no)
+          HAS_KEY=$(grep -Eq '^[[:space:]]*NUVIO_SUPABASE_ANON_KEY[[:space:]]*=[[:space:]]*[^[:space:]]+' local.properties && echo yes || echo no)
+          if [ "$HAS_URL" = "no" ] && [ "$HAS_KEY" = "no" ]; then
+            {
+              echo
+              echo "# Official Nuvio public client configuration"
+              echo "NUVIO_SUPABASE_URL=https://api.nuvio.tv"
+              echo "NUVIO_SUPABASE_ANON_KEY=sb_publishable_1Clq8rlTVACkdcZuqr6_AD__xUUC_EN"
+            } >> local.properties
+          fi
+
       - name: Validate Nuvio account backend configuration
         shell: bash
         run: |
