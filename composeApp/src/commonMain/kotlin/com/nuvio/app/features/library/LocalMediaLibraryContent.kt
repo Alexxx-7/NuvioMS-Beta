@@ -162,12 +162,13 @@ internal fun LazyListScope.LocalMediaLibraryContent(
         val hint = entry.hint ?: return false
         val key = "${hint.title.lowercase()}|${hint.year ?: 0}|${if (hint.isEpisode) "tv" else "movie"}"
         return matches[key].orEmpty().any { candidate ->
-            localMediaMatchConfidence(
-                sourceTitle = hint.title,
-                sourceYear = hint.year,
-                candidateTitle = candidate.name,
-                candidateYear = candidate.releaseInfo?.toIntOrNull(),
-            ) == LocalMediaMatchConfidence.STRONG
+            "${candidate.type}|${candidate.id}" in savedMatchKeys ||
+                localMediaMatchConfidence(
+                    sourceTitle = hint.title,
+                    sourceYear = hint.year,
+                    candidateTitle = candidate.name,
+                    candidateYear = candidate.releaseInfo?.toIntOrNull(),
+                ) == LocalMediaMatchConfidence.STRONG
         }
     }
     val entries = if (showUnmatched) typedEntries.filterNot(::hasStrongMatch) else typedEntries
@@ -208,7 +209,7 @@ internal fun LazyListScope.LocalMediaLibraryContent(
                         onSaveMatch = onSaveMatch,
                         savedMatchKeys = savedMatchKeys,
                         onPlay = onPlay,
-                        showMatchCandidates = showMatchCandidates,
+                        showMatchCandidates = showUnmatched,
                     )
                 }
             }
