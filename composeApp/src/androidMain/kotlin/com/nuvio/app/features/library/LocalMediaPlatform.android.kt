@@ -7,6 +7,7 @@ import android.provider.DocumentsContract
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
@@ -174,6 +175,8 @@ actual object LocalMediaPlatform {
 
 @Composable
 actual fun LocalMediaFolderPicker(
+    pickerRequested: Boolean,
+    onPickerRequestHandled: () -> Unit,
     onScanResult: (LocalMediaScanResult) -> Unit,
     onError: (String) -> Unit,
 ) {
@@ -198,7 +201,10 @@ actual fun LocalMediaFolderPicker(
             }
         }
     }
-    androidx.compose.material3.Button(onClick = { launcher.launch(null) }) {
-        androidx.compose.material3.Text("Choose folder")
+    LaunchedEffect(pickerRequested) {
+        if (pickerRequested) {
+            onPickerRequestHandled()
+            launcher.launch(null)
+        }
     }
 }
