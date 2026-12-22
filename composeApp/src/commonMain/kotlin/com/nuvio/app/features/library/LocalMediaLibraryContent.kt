@@ -625,7 +625,7 @@ private fun LocalMediaPosterBrowser(
                 val rowCount = (allPosters.size + columnCount - 1) / columnCount
                 LazyVerticalGrid(
                     columns = GridCells.Adaptive(minSize = 132.dp),
-                    modifier = Modifier.fillMaxWidth().height((rowCount * 226).dp),
+                    modifier = Modifier.fillMaxWidth().height((rowCount * 252).dp),
                     userScrollEnabled = false,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp),
