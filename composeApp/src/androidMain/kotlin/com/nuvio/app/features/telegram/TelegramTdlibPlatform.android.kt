@@ -425,6 +425,9 @@ data class TelegramVideoEntry(
     val durationSeconds: Int,
     val caption: String,
     val localPath: String? = null,
+    val downloadedBytes: Long = 0L,
+    val downloadedPrefixBytes: Long = 0L,
+    val totalBytes: Long = 0L,
 )
 
 enum class TelegramDownloadState {
