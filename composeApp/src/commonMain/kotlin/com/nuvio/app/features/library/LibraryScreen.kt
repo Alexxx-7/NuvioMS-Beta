@@ -346,29 +346,37 @@ fun LibraryScreen(
         }
     }
 
-    LaunchedEffect(mergedLocalMediaResult) {
-        val entries = mergedLocalMediaResult?.entries.orEmpty()
-        localMediaMatches = emptyMap()
-        val uniqueHints = entries.mapNotNull { entry ->
+    val localMediaMetadataHints = remember(mergedLocalMediaResult?.entries) {
+        mergedLocalMediaResult?.entries.orEmpty().mapNotNull { entry ->
             val hint = entry.hint ?: return@mapNotNull null
             Triple(hint.title, hint.year, hint.isEpisode)
         }.distinct()
-        val requestLimit = Semaphore(4)
+    }
+    LaunchedEffect(sourceMode, localMediaMetadataHints) {
+        if (sourceMode != LibraryViewMode.LocalMedia) return@LaunchedEffect
+        // Only query titles that have not already been resolved in this screen session.
+        // Download progress/state updates can rebuild the merged list; they must not
+        // trigger another batch of identical TMDB requests.
+        val missingHints = localMediaMetadataHints.filterNot { (title, year, isEpisode) ->
+            "${title.lowercase()}|${year ?: 0}|${if (isEpisode) "tv" else "movie"}" in localMediaMatches
+        }
+        if (missingHints.isEmpty()) return@LaunchedEffect
+        val requestLimit = Semaphore(2)
         val matches = coroutineScope {
-            uniqueHints.map { (title, year, isEpisode) ->
+            missingHints.map { (title, year, isEpisode) ->
                 async {
                     requestLimit.withPermit {
                         val key = "${title.lowercase()}|${year ?: 0}|${if (isEpisode) "tv" else "movie"}"
-                        key to TmdbMetadataService.searchLocalMedia(title, year, isEpisode).take(6)
+                        key to TmdbMetadataService.searchLocalMedia(title, year, isEpisode).take(4)
                     }
                 }
             }.awaitAll().toMap()
         }
-        localMediaMatches = matches
+        localMediaMatches = localMediaMatches + matches
 
         // Automatically add only a unique, exact title + year match.
         val savedKeys = uiState.items.mapTo(mutableSetOf()) { "${it.type}|${it.id}" }
-        uniqueHints.forEach { (title, year, isEpisode) ->
+        missingHints.forEach { (title, year, isEpisode) ->
             val key = "${title.lowercase()}|${year ?: 0}|${if (isEpisode) "tv" else "movie"}"
             val exactMatches = matches[key].orEmpty().filter { candidate ->
                 localMediaMatchConfidence(
