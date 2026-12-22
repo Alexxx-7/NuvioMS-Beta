@@ -1149,28 +1149,32 @@ internal fun MainAppContent(
         ): Boolean {
             if (seasonNumber == null || episodeNumber == null) return false
 
-            val downloaded = completedDownloads.firstOrNull { item ->
-                item.parentMetaId == parentMetaId &&
-                    item.seasonNumber == seasonNumber &&
-                    item.episodeNumber == episodeNumber
-            }
-            if (downloaded != null) {
-                openDownloadedItem(downloaded)
-                return true
-            }
+            val scan = LocalMediaPlatform.scanSavedFolder()
+            val playableCatalog = buildUnifiedPlayableCatalog(
+                localEntries = scan?.entries.orEmpty(),
+                downloads = completedDownloads,
+                resolveDownloadUri = DownloadsRepository::playableLocalFileUri,
+            )
+            val playable = resolveUnifiedPlayableEpisode(
+                catalog = playableCatalog,
+                parentMetaId = parentMetaId,
+                seriesTitle = seriesTitle,
+                seasonNumber = seasonNumber,
+                episodeNumber = episodeNumber,
+            ) ?: return false
 
-            val scan = LocalMediaPlatform.scanSavedFolder() ?: return false
-            val normalizedTitle = seriesTitle.trim().lowercase()
-            val localEpisode = scan.entries.firstOrNull { entry ->
-                val hint = entry.hint
-                hint?.isEpisode == true &&
-                    hint.season == seasonNumber &&
-                    hint.episode == episodeNumber &&
-                    hint.title.trim().lowercase() == normalizedTitle
-            } ?: return false
-
-            openLocalMediaEntry(localEpisode)
-            return true
+            return when (playable.source) {
+                UnifiedPlayableSource.Download -> {
+                    val item = playable.downloadItem ?: return false
+                    openDownloadedItem(item)
+                    true
+                }
+                UnifiedPlayableSource.Local -> {
+                    val entry = playable.localEntry ?: return false
+                    openLocalMediaEntry(entry)
+                    true
+                }
+            }
         }
 
         val onPlay: ContentPlayAction =
