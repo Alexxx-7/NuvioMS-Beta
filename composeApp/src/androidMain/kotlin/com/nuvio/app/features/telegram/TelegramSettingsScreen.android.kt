@@ -154,7 +154,13 @@ actual fun TelegramSettingsScreen() {
                                 val matched = matchedItems[video.fileId]
                                 if (matched != null) {
                                     Text("Matched: ${matched.name} · ${matched.releaseInfo.orEmpty()}", color = MaterialTheme.colorScheme.primary)
-                                    Button(onClick = { TelegramTdlibPlatform.clearMatch(video.fileId) }) { Text("Clear Telegram match") }
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Button(onClick = { TelegramTdlibPlatform.clearMatch(video.fileId) }) { Text("Clear match") }
+                                        Button(onClick = {
+                                            LibraryRepository.remove(matched.id)
+                                            TelegramTdlibPlatform.clearMatch(video.fileId)
+                                        }) { Text("Remove from Nuvio library") }
+                                    }
                                 } else {
                                     val hint = LocalMediaFilenameParser.parse(video.fileName)
                                     Button(onClick = {
@@ -196,17 +202,24 @@ actual fun TelegramSettingsScreen() {
                                     }
                                 }
                                 val state = downloads[video.fileId]
+                                val totalMb = video.totalBytes / (1024.0 * 1024.0)
+                                val downloadedMb = video.downloadedBytes / (1024.0 * 1024.0)
                                 Text(
                                     when (state) {
-                                        TelegramDownloadState.COMPLETE -> "Downloaded"
-                                        TelegramDownloadState.DOWNLOADING -> "Downloading…"
+                                        TelegramDownloadState.COMPLETE -> "Downloaded · ${"%.1f".format(downloadedMb)} MB"
+                                        TelegramDownloadState.DOWNLOADING -> "Downloading · ${"%.1f".format(downloadedMb)} / ${"%.1f".format(totalMb)} MB"
                                         TelegramDownloadState.STARTING -> "Preparing download…"
                                         null -> "Available in Telegram"
                                     },
                                     style = MaterialTheme.typography.bodySmall,
                                 )
                                 if (state != TelegramDownloadState.COMPLETE) {
-                                    Button(onClick = { TelegramTdlibPlatform.downloadVideo(video.fileId) }) { Text("Download") }
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Button(onClick = { TelegramTdlibPlatform.downloadVideo(video.fileId) }) { Text(if (state == TelegramDownloadState.DOWNLOADING) "Resume download" else "Download") }
+                                        if (state == TelegramDownloadState.DOWNLOADING || state == TelegramDownloadState.STARTING) {
+                                            Button(onClick = { TelegramTdlibPlatform.cancelVideoDownload(video.fileId) }) { Text("Cancel") }
+                                        }
+                                    }
                                 }
                             }
                         }
