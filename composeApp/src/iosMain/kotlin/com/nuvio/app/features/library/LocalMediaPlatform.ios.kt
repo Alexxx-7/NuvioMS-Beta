@@ -10,6 +10,8 @@ internal actual object LocalMediaPlatform {
 
 @Composable
 internal actual fun LocalMediaFolderPicker(
+    pickerRequested: Boolean,
+    onPickerRequestHandled: () -> Unit,
     onScanResult: (LocalMediaScanResult) -> Unit,
     onError: (String) -> Unit,
 ) {
