@@ -112,6 +112,41 @@ import java.util.concurrent.atomic.AtomicReference
 private const val TAG = "NuvioPlayer"
 private const val PLAYER_DIAGNOSTIC_TAG = "NuvioPlayerDiag"
 
+/**
+ * libmpv cannot reliably open Android SAF content:// URIs directly.
+ * Materialize them into the app cache so mpv receives a normal readable file path.
+ */
+private suspend fun Context.prepareMpvPlaybackSource(sourceUrl: String): String {
+    if (!sourceUrl.startsWith("content://", ignoreCase = true)) return sourceUrl
+    return withContext(Dispatchers.IO) {
+        val directory = File(cacheDir, "mpv-local").apply { mkdirs() }
+        val cutoff = System.currentTimeMillis() - 24L * 60L * 60L * 1000L
+        directory.listFiles()
+            ?.filter { it.name.startsWith("local-") && it.lastModified() < cutoff }
+            ?.forEach { it.delete() }
+
+        val suffix = sourceUrl.hashCode().toUInt().toString(16)
+        val target = File(directory, "local-${System.currentTimeMillis()}-$suffix.media")
+        val temporary = File(directory, ".${target.name}.part")
+        try {
+            val input = contentResolver.openInputStream(Uri.parse(sourceUrl))
+                ?: throw IllegalStateException("Android could not open this local file")
+            input.use { stream ->
+                temporary.outputStream().buffered().use { output -> stream.copyTo(output) }
+            }
+            if (!temporary.renameTo(target)) {
+                temporary.copyTo(target, overwrite = true)
+                temporary.delete()
+            }
+            target.absolutePath
+        } catch (error: Exception) {
+            temporary.delete()
+            target.delete()
+            throw error
+        }
+    }
+}
+
 private class PlaybackDiagnostics {
     var prepareStartedAtMs: Long = 0L
     var attempt: Int = 0
@@ -162,12 +197,11 @@ actual fun PlatformPlayerSurface(
         playbackMediaItemFromUrl(sourceUrl, sanitizePlaybackResponseHeaders(sourceResponseHeaders), normalizeStreamType(streamType))
             .localConfiguration?.mimeType == MimeTypes.APPLICATION_M3U8
     }
-    // Local library files use Media3's native content:// and file:// data sources.
+    // Local files respect the user's selected Android playback engine.
     val isLocalLibraryUri = sourceUrl.startsWith("content://", ignoreCase = true) ||
         sourceUrl.startsWith("file://", ignoreCase = true)
     val requestedEngine = when {
         clearKeysNeedExoPlayer -> AndroidPlaybackEngine.ExoPlayer
-        isLocalLibraryUri -> AndroidPlaybackEngine.ExoPlayer
         else -> playbackEngine ?: playerSettings.androidPlaybackEngine
     }
     val activeEngine by remember(playerSourceKey, requestedEngine) {
@@ -216,7 +250,9 @@ actual fun PlatformPlayerSurface(
                 playWhenReady = playWhenReady,
                 resizeMode = resizeMode,
                 videoOutput = playerSettings.androidLibmpvVideoOutput,
-                hardwareDecodingEnabled = playerSettings.androidLibmpvHardwareDecodingEnabled,
+                // Local HEVC files can exceed the device hardware decoder's supported profile.
+                // Prefer libmpv software decoding for local files; network streams keep the user setting.
+                hardwareDecodingEnabled = playerSettings.androidLibmpvHardwareDecodingEnabled && !isLocalLibraryUri,
                 yuv420pEnabled = playerSettings.androidLibmpvYuv420pEnabled,
                 preferredSubtitleLanguage = playerSettings.preferredSubtitleLanguage,
                 startPositionMs = libmpvStartPositionMs,
@@ -1819,8 +1855,15 @@ private fun LibmpvPlayerSurface(
         val snapshot = PlayerPlaybackSnapshot()
         latestOnSnapshot.value(snapshot)
         nowPlayingController?.syncPlayback(snapshot)
+        val mpvSourceUrl = try {
+            context.prepareMpvPlaybackSource(sourceUrl)
+        } catch (error: Exception) {
+            Log.e(PLAYER_DIAGNOSTIC_TAG, "mpv_local_source_copy_failed", error)
+            latestOnError.value(error.message ?: "Unable to open this local file")
+            return@LaunchedEffect
+        }
         view.loadSource(
-            sourceUrl = sourceUrl,
+            sourceUrl = mpvSourceUrl,
             sourceAudioUrl = sourceAudioUrl,
             requestHeaders = sanitizedSourceHeaders,
             clearKeys = clearKeys,
