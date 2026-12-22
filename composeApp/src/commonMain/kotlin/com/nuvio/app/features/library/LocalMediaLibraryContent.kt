@@ -24,6 +24,8 @@ import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.FilterList
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.TextButton
 import com.nuvio.app.core.ui.NuvioDropdownChip
 import com.nuvio.app.core.ui.NuvioInputField
@@ -241,6 +243,12 @@ internal fun LazyListScope.LocalMediaLibraryContent(
                     .filter { normalizeLocalMediaMatchTitle(it.name) == normalizeLocalMediaMatchTitle(hint.title) }
                     .distinctBy { "${it.type}|${it.id}" }
                     .toList()
+                // Series cards already expose these exact-title metadata candidates
+                // (poster + details). Keep their classification consistent with that UI:
+                // a resolved series title belongs in Matched even when the filename year
+                // differs from, or omits, the provider release year.
+                if (hint.isEpisode && candidates.isNotEmpty()) return true
+
                 if (candidates.any { "${it.type}|${it.id}" in savedMatchKeys }) return true
 
                 val exactTitleMatches = candidates.filter {
