@@ -170,6 +170,8 @@ fun LibraryScreen(
     var localMediaError by remember { mutableStateOf<String?>(null) }
     var localMediaRefresh by remember { mutableStateOf(0) }
     var localMediaSearchQuery by rememberSaveable { mutableStateOf("") }
+    var localMediaSearchExpanded by rememberSaveable { mutableStateOf(false) }
+    var showLocalMediaUnmatched by rememberSaveable { mutableStateOf(false) }
     var localMediaFilter by rememberSaveable { mutableStateOf("All") }
     var localMediaSortName by rememberSaveable { mutableStateOf(LocalMediaSortOption.NAME_ASC.name) }
     val localMediaSortOption = remember(localMediaSortName) {
@@ -465,6 +467,10 @@ fun LibraryScreen(
                     matches = localMediaMatches,
                     onPreviewClick = onPreviewClick,
                     savedMatchKeys = uiState.items.mapTo(mutableSetOf()) { "${it.type}|${it.id}" },
+                    searchExpanded = localMediaSearchExpanded,
+                    showUnmatched = showLocalMediaUnmatched,
+                    onToggleSearch = { localMediaSearchExpanded = !localMediaSearchExpanded },
+                    onToggleUnmatched = { showLocalMediaUnmatched = !showLocalMediaUnmatched },
                     searchQuery = localMediaSearchQuery,
                     onSearchQueryChange = { localMediaSearchQuery = it },
                     mediaFilter = localMediaFilter,
