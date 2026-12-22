@@ -27,8 +27,13 @@ internal fun localMediaMatchConfidence(
 }
 
 
+private val parenthesizedReleaseYear = Regex("""\\s*[\\[(](19|20)\\d{2}[\\])]$""")
+
 internal fun normalizeLocalMediaMatchTitle(value: String): String =
-    value.trim().lowercase().filter(Char::isLetterOrDigit)
+    value.trim()
+        .replace(parenthesizedReleaseYear, "")
+        .lowercase()
+        .filter(Char::isLetterOrDigit)
 
 internal fun localMediaReleaseYear(releaseInfo: String?): Int? =
     releaseInfo?.let { Regex("""(19[0-9]{2}|20[0-9]{2})""").find(it)?.groupValues?.getOrNull(1)?.toIntOrNull() }
