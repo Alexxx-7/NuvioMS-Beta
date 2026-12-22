@@ -44,6 +44,33 @@ class UnifiedPlayableMediaTest {
     }
 
     @Test
+    fun localEpisodeMatchesSeriesTitleWithoutFilenameYear() {
+        val local = candidate("local:carrie", UnifiedPlayableSource.Local, title = "Carrie (2025)")
+        val result = resolveUnifiedPlayableEpisode(
+            listOf(local), "tmdb:123", "Carrie", 1, 2,
+        )
+        assertEquals("local:carrie", result?.stableId)
+    }
+
+    @Test
+    fun completedDownloadCanMatchEpisodeBySeriesAndNumberWhenProviderIdDiffers() {
+        val download = candidate("download:2", UnifiedPlayableSource.Download, parentId = "other:id")
+        val result = resolveUnifiedPlayableEpisode(
+            listOf(download), "tmdb:123", "Carrie", 1, 2,
+        )
+        assertEquals("download:2", result?.stableId)
+    }
+
+    @Test
+    fun movieMatchesFilenameYearSuffix() {
+        val movie = candidate("local:movie", UnifiedPlayableSource.Local, title = "Carrie (2025)", season = 0, episode = 0).copy(
+            seriesTitle = null,
+        )
+        val result = resolveUnifiedPlayableMovie(listOf(movie), "Carrie")
+        assertEquals("local:movie", result?.stableId)
+    }
+
+    @Test
     fun doesNotMatchDifferentEpisodeNumber() {
         val local = candidate("local:carrie", UnifiedPlayableSource.Local, episode = 3)
         val result = resolveUnifiedPlayableEpisode(
