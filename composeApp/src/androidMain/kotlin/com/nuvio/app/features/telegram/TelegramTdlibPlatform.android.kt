@@ -7,6 +7,9 @@ import android.security.keystore.KeyProperties
 import android.util.Base64
 import org.drinkless.tdlib.Client
 import org.drinkless.tdlib.TdApi
+import com.nuvio.app.features.home.MetaPreview
+import org.json.JSONArray
+import org.json.JSONObject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -26,6 +29,7 @@ import javax.crypto.spec.GCMParameterSpec
 object TelegramTdlibPlatform {
     private const val PREFS = "nuvio_telegram_secure"
     private const val DB_KEY = "tdlib_database_key"
+    private const val MATCHES_KEY = "telegram_tmdb_matches"
     private const val KEY_ALIAS = "com.nuvio.app.telegram.database"
     private const val DATABASE_FOLDER = "telegram/database"
     private const val FILES_FOLDER = "telegram/files"
@@ -47,10 +51,72 @@ object TelegramTdlibPlatform {
     private val mutableDownloads = MutableStateFlow<Map<Int, TelegramDownloadState>>(emptyMap())
     val downloads: StateFlow<Map<Int, TelegramDownloadState>> = mutableDownloads.asStateFlow()
 
+    private val mutableMatches = MutableStateFlow<Map<Int, MetaPreview>>(emptyMap())
+    val matches: StateFlow<Map<Int, MetaPreview>> = mutableMatches.asStateFlow()
+
     private var indexedChatId: Long? = null
 
     fun initialize(context: Context) {
         appContext = context.applicationContext
+        loadMatches()
+    }
+
+    /** Stores the TMDB association locally; it never modifies the Telegram message. */
+    fun saveMatch(fileId: Int, preview: MetaPreview) {
+        require(fileId > 0)
+        mutableMatches.value = mutableMatches.value + (fileId to preview)
+        persistMatches()
+    }
+
+    /** Removes only NuvioMS metadata for this Telegram file. */
+    fun clearMatch(fileId: Int) {
+        mutableMatches.value = mutableMatches.value - fileId
+        persistMatches()
+    }
+
+    private fun loadMatches() {
+        val context = appContext ?: return
+        val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(MATCHES_KEY, null)
+            ?: return
+        val restored = runCatching {
+            val array = JSONArray(raw)
+            buildMap {
+                for (index in 0 until array.length()) {
+                    val item = array.getJSONObject(index)
+                    val fileId = item.optInt("fileId")
+                    val id = item.optString("id")
+                    val type = item.optString("type")
+                    val name = item.optString("name")
+                    if (fileId > 0 && id.isNotBlank() && type.isNotBlank() && name.isNotBlank()) {
+                        put(fileId, MetaPreview(
+                            id = id,
+                            type = type,
+                            name = name,
+                            poster = item.optString("poster").takeIf(String::isNotBlank),
+                            releaseInfo = item.optString("releaseInfo").takeIf(String::isNotBlank),
+                        ))
+                    }
+                }
+            }
+        }.getOrDefault(emptyMap())
+        mutableMatches.value = restored
+    }
+
+    private fun persistMatches() {
+        val context = appContext ?: return
+        val array = JSONArray()
+        mutableMatches.value.forEach { (fileId, preview) ->
+            array.put(JSONObject().apply {
+                put("fileId", fileId)
+                put("id", preview.id)
+                put("type", preview.type)
+                put("name", preview.name)
+                put("poster", preview.poster.orEmpty())
+                put("releaseInfo", preview.releaseInfo.orEmpty())
+            })
+        }
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putString(MATCHES_KEY, array.toString()).apply()
     }
 
     @Synchronized
