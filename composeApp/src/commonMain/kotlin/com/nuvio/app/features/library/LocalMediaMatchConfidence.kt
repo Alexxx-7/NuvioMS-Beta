@@ -35,5 +35,10 @@ internal fun normalizeLocalMediaMatchTitle(value: String): String =
         .lowercase()
         .filter(Char::isLetterOrDigit)
 
+internal fun hasLocalMediaMetadataResult(isEpisode: Boolean, candidateTypes: List<String>): Boolean {
+    val expectedType = if (isEpisode) "series" else "movie"
+    return candidateTypes.any { it.equals(expectedType, ignoreCase = true) }
+}
+
 internal fun localMediaReleaseYear(releaseInfo: String?): Int? =
     releaseInfo?.let { Regex("""(19[0-9]{2}|20[0-9]{2})""").find(it)?.groupValues?.getOrNull(1)?.toIntOrNull() }
