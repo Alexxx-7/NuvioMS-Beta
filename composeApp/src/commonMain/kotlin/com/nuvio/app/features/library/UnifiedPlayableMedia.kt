@@ -88,12 +88,15 @@ internal fun resolveUnifiedPlayableEpisode(
     } ?: candidates.firstOrNull {
         it.source == UnifiedPlayableSource.Download && it.parentMetaId == normalizedParentId
     } ?: candidates.firstOrNull {
+        it.source == UnifiedPlayableSource.Download &&
+            normalizePlayableSeriesTitle(it.seriesTitle.orEmpty()) == normalizedSeriesTitle
+    } ?: candidates.firstOrNull {
         it.source == UnifiedPlayableSource.Local &&
             normalizePlayableSeriesTitle(it.seriesTitle.orEmpty()) == normalizedSeriesTitle
     }
 }
 
-private val playableTrailingYear = Regex("""(?:[\\s._-]+|[\\[(])(?:19|20)\\d{2}[\\])]?$""")
+private val playableTrailingYear = Regex("""(?:[\s._-]+|[\[(])(?:19|20)\d{2}[\])]?$""")
 
 internal fun normalizePlayableSeriesTitle(value: String): String =
     value.trim()
