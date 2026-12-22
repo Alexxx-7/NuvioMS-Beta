@@ -82,15 +82,24 @@ internal fun LazyListScope.LocalMediaLibraryContent(
                 Column(modifier = Modifier.weight(1f)) {
                     Text("Your Media", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                     Text(
-                        result?.let { "${it.entries.size} local videos · ${it.folderName}" } ?: "Choose a folder on your device or SD card",
+                        result?.let { "${it.entries.size} videos · ${it.folderName}" } ?: "Choose a folder on your device or SD card",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box {
-                        IconButton(onClick = { menuExpanded = true }) {
-                            Icon(Icons.Rounded.MoreVert, contentDescription = "Media options")
+                        Surface(
+                            shape = MaterialTheme.shapes.large,
+                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        ) {
+                            IconButton(onClick = { menuExpanded = true }) {
+                                Icon(
+                                    Icons.Rounded.MoreVert,
+                                    contentDescription = "Media options",
+                                    tint = MaterialTheme.colorScheme.onSurface,
+                                )
+                            }
                         }
                         DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
                             DropdownMenuItem(
@@ -125,17 +134,30 @@ internal fun LazyListScope.LocalMediaLibraryContent(
                             }
                         }
                     }
-                    TextButton(onClick = onToggleUnmatched) {
-                        Text(
-                            if (showUnmatched) "All" else "Unmatched",
-                            color = if (showUnmatched) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                        )
+                    Surface(
+                        shape = MaterialTheme.shapes.large,
+                        color = if (showUnmatched) MaterialTheme.colorScheme.secondaryContainer
+                            else MaterialTheme.colorScheme.surfaceContainerLow,
+                    ) {
+                        TextButton(onClick = onToggleUnmatched) {
+                            Text(
+                                if (showUnmatched) "All" else "Unmatched",
+                                color = if (showUnmatched) MaterialTheme.colorScheme.onSecondaryContainer
+                                    else MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
                     }
-                    IconButton(onClick = onToggleSearch) {
-                        Icon(
-                            if (searchExpanded) Icons.Rounded.Close else Icons.Rounded.Search,
-                            contentDescription = if (searchExpanded) "Close search" else "Search Your Media",
-                        )
+                    Surface(
+                        shape = MaterialTheme.shapes.large,
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    ) {
+                        IconButton(onClick = onToggleSearch) {
+                            Icon(
+                                if (searchExpanded) Icons.Rounded.Close else Icons.Rounded.Search,
+                                contentDescription = if (searchExpanded) "Close search" else "Search Your Media",
+                                tint = MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
                     }
                 }
             }
