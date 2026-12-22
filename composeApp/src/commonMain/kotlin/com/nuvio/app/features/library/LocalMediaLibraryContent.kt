@@ -97,17 +97,12 @@ internal fun LazyListScope.LocalMediaLibraryContent(
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box {
-                        Surface(
-                            shape = MaterialTheme.shapes.large,
-                            color = MaterialTheme.colorScheme.surfaceContainerLow,
-                        ) {
-                            IconButton(onClick = { menuExpanded = true }) {
-                                Icon(
-                                    Icons.Rounded.MoreVert,
-                                    contentDescription = "Media options",
-                                    tint = MaterialTheme.colorScheme.onSurface,
-                                )
-                            }
+                        IconButton(onClick = { menuExpanded = true }) {
+                            Icon(
+                                Icons.Rounded.MoreVert,
+                                contentDescription = "Media options",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
                         }
                         DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
                             DropdownMenuItem(
@@ -155,17 +150,12 @@ internal fun LazyListScope.LocalMediaLibraryContent(
                             )
                         }
                     }
-                    Surface(
-                        shape = MaterialTheme.shapes.large,
-                        color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    ) {
-                        IconButton(onClick = onToggleSearch) {
-                            Icon(
-                                if (searchExpanded) Icons.Rounded.Close else Icons.Rounded.Search,
-                                contentDescription = if (searchExpanded) "Close search" else "Search Your Media",
-                                tint = MaterialTheme.colorScheme.onSurface,
-                            )
-                        }
+                    IconButton(onClick = onToggleSearch) {
+                        Icon(
+                            if (searchExpanded) Icons.Rounded.Close else Icons.Rounded.Search,
+                            contentDescription = if (searchExpanded) "Close search" else "Search Your Media",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
                 }
             }
