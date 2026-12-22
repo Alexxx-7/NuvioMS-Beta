@@ -1183,7 +1183,7 @@ internal fun MainAppContent(
         val onPlay: ContentPlayAction =
             { type, videoId, parentMetaId, parentMetaType, title, logo, poster, background, seasonNumber, episodeNumber, episodeTitle, episodeThumbnail, pauseDescription, resumePositionMs ->
                 coroutineScope.launch {
-                    val localHandled = if (type == "series" && seasonNumber != null && episodeNumber != null) {
+                    val localHandled = if (type.lowercase() in setOf("series", "tv") && seasonNumber != null && episodeNumber != null) {
                         openMatchingLocalEpisode(parentMetaId, title, seasonNumber, episodeNumber)
                     } else {
                         false
@@ -1215,7 +1215,7 @@ internal fun MainAppContent(
         val onPlayManually: ContentPlayAction =
             { type, videoId, parentMetaId, parentMetaType, title, logo, poster, background, seasonNumber, episodeNumber, episodeTitle, episodeThumbnail, pauseDescription, resumePositionMs ->
                 coroutineScope.launch {
-                    val localHandled = if (type == "series" && seasonNumber != null && episodeNumber != null) {
+                    val localHandled = if (type.lowercase() in setOf("series", "tv") && seasonNumber != null && episodeNumber != null) {
                         openMatchingLocalEpisode(parentMetaId, title, seasonNumber, episodeNumber)
                     } else {
                         false
