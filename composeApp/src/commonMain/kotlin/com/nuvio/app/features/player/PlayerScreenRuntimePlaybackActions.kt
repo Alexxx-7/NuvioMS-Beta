@@ -781,6 +781,11 @@ internal fun PlayerScreenRuntime.maybeFailoverPlaybackEngine(
 ): Boolean {
     if (!playerSettingsUiState.autoSwitchPlaybackEngineOnError) return false
     if (engineFailoverDisarmed) return false
+    // Local SAF/file URIs need the Android descriptor-based fallback; switching engines
+    // directly would pass an inaccessible content:// URI to libmpv and can close playback.
+    if (activeSourceUrl.startsWith("content://", ignoreCase = true) ||
+        activeSourceUrl.startsWith("file://", ignoreCase = true)
+    ) return false
     val sourceIdentity = activePlaybackIdentity
     if (engineFailoverSourceIdentity == sourceIdentity) return false
 
