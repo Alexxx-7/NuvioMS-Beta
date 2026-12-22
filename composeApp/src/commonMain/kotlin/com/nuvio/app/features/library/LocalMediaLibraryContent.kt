@@ -231,15 +231,28 @@ internal fun LazyListScope.LocalMediaLibraryContent(
     fun hasStrongMatch(entry: LocalMediaEntry): Boolean {
         val hint = entry.hint ?: return false
         val key = "${hint.title.lowercase()}|${hint.year ?: 0}|${if (hint.isEpisode) "tv" else "movie"}"
-        return matches[key].orEmpty().any { candidate ->
-            "${candidate.type}|${candidate.id}" in savedMatchKeys ||
+        val expectedType = if (hint.isEpisode) "series" else "movie"
+        val candidates = matches[key].orEmpty().filter { it.type.equals(expectedType, ignoreCase = true) }
+        if (candidates.any { "${it.type}|${it.id}" in savedMatchKeys }) return true
+
+        val exactTitleMatches = candidates.filter {
+            normalizeLocalMediaMatchTitle(it.name) == normalizeLocalMediaMatchTitle(hint.title)
+        }
+        if (exactTitleMatches.any {
                 localMediaMatchConfidence(
                     sourceTitle = hint.title,
                     sourceYear = hint.year,
-                    candidateTitle = candidate.name,
-                    candidateYear = candidate.releaseInfo?.toIntOrNull(),
+                    candidateTitle = it.name,
+                    candidateYear = localMediaReleaseYear(it.releaseInfo),
                 ) == LocalMediaMatchConfidence.STRONG
-        }
+            }
+        ) return true
+
+        // A unique exact title with no usable metadata year is still a match candidate.
+        // Multiple same-title results stay in Unmatched for review instead of guessing.
+        return exactTitleMatches.size == 1 &&
+            localMediaReleaseYear(exactTitleMatches.single().releaseInfo) == null &&
+            hint.year == null
     }
     val entries = if (showUnmatched) {
         typedEntries.filterNot(::hasStrongMatch)
