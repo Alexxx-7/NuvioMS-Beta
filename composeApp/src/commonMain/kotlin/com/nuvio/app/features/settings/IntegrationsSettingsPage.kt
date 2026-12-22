@@ -20,6 +20,7 @@ internal fun LazyListScope.integrationsContent(
     onMdbListClick: () -> Unit,
     onDebridClick: () -> Unit,
     onUsenetClick: () -> Unit,
+    onTelegramClick: () -> Unit,
 ) {
     item {
         SettingsSection(
@@ -27,6 +28,13 @@ internal fun LazyListScope.integrationsContent(
             isTablet = isTablet,
         ) {
             SettingsGroup(isTablet = isTablet) {
+                SettingsNavigationRow(
+                    title = "Telegram",
+                    description = "Connect a personal account and browse video messages",
+                    isTablet = isTablet,
+                    onClick = onTelegramClick,
+                )
+                SettingsGroupDivider(isTablet = isTablet)
                 SettingsNavigationRow(
                     title = stringResource(Res.string.compose_settings_page_tmdb_enrichment),
                     description = stringResource(Res.string.settings_integrations_tmdb_description),
