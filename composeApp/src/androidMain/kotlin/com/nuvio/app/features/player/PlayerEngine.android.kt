@@ -211,9 +211,10 @@ actual fun PlatformPlayerSurface(
             onControllerReady = onControllerReady,
             onSnapshot = onSnapshot,
             onError = onError,
-            onDecoderFailure = {
-                if (isLocalLibraryUri && !clearKeysNeedExoPlayer && !forceLocalMpvFallback) {
-                    fallbackScope.launch {
+            onDecoderFailure = if (isLocalLibraryUri && !clearKeysNeedExoPlayer) {
+                {
+                    if (!forceLocalMpvFallback) {
+                        fallbackScope.launch {
                         val descriptor = if (sourceUrl.startsWith("content://", ignoreCase = true)) {
                             withContext(Dispatchers.IO) {
                                 runCatching {
@@ -232,10 +233,11 @@ actual fun PlatformPlayerSurface(
                         }
                         localFallbackDescriptor.value = descriptor
                         forceLocalMpvFallback = true
-                        Log.i(TAG, "Local decoder failed; retrying the same file with libmpv.")
+                            Log.i(TAG, "Local decoder failed; retrying the same file with software libmpv.")
+                        }
                     }
                 }
-            },
+            } else null,
         )
         ResolvedAndroidPlaybackEngine.Libmpv -> {
             val libmpvStartPositionMs = initialPositionMs?.takeIf { it > 0L } ?: 0L
@@ -255,7 +257,7 @@ actual fun PlatformPlayerSurface(
                 playWhenReady = playWhenReady,
                 resizeMode = resizeMode,
                 videoOutput = playerSettings.androidLibmpvVideoOutput,
-                hardwareDecodingEnabled = playerSettings.androidLibmpvHardwareDecodingEnabled,
+                hardwareDecodingEnabled = if (forceLocalMpvFallback) false else playerSettings.androidLibmpvHardwareDecodingEnabled,
                 yuv420pEnabled = playerSettings.androidLibmpvYuv420pEnabled,
                 preferredSubtitleLanguage = playerSettings.preferredSubtitleLanguage,
                 startPositionMs = libmpvStartPositionMs,
