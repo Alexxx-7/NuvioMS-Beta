@@ -32,6 +32,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.rememberCoroutineScope
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.library.LocalMediaFilenameParser
+import com.nuvio.app.features.library.LibraryRepository
+import com.nuvio.app.features.library.toLibraryItem
 import com.nuvio.app.features.tmdb.TmdbMetadataService
 import kotlinx.coroutines.launch
 
@@ -52,7 +54,7 @@ actual fun TelegramSettingsScreen() {
     var error by remember { mutableStateOf<String?>(null) }
     var selectedChat by rememberSaveable { mutableStateOf<Long?>(null) }
     var matchCandidates by remember { mutableStateOf<Map<Int, List<MetaPreview>>>(emptyMap()) }
-    var matchedItems by remember { mutableStateOf<Map<Int, MetaPreview>>(emptyMap()) }
+    val matchedItems by TelegramTdlibPlatform.matches.collectAsStateWithLifecycle()
     var matchingFileId by remember { mutableStateOf<Int?>(null) }
     val scope = rememberCoroutineScope()
 
@@ -142,7 +144,7 @@ actual fun TelegramSettingsScreen() {
                     item { Text("Telegram shelf", style = MaterialTheme.typography.titleLarge) }
                     item {
                         Text("Unmatched Queue · ${videos.count { matchedItems[it.fileId] == null }}", style = MaterialTheme.typography.titleMedium)
-                        Text("Match videos with TMDB. Matches are kept in this screen for now.", style = MaterialTheme.typography.bodySmall)
+                        Text("TMDB matches are saved on this device and added to your main NuvioMS saved library. Clearing a match does not delete the Telegram message.", style = MaterialTheme.typography.bodySmall)
                     }
                     items(videos, key = { "${it.chatId}:${it.messageId}" }) { video ->
                         Card(Modifier.fillMaxWidth()) {
@@ -152,7 +154,7 @@ actual fun TelegramSettingsScreen() {
                                 val matched = matchedItems[video.fileId]
                                 if (matched != null) {
                                     Text("Matched: ${matched.name} · ${matched.releaseInfo.orEmpty()}", color = MaterialTheme.colorScheme.primary)
-                                    Button(onClick = { matchedItems = matchedItems - video.fileId }) { Text("Clear match") }
+                                    Button(onClick = { TelegramTdlibPlatform.clearMatch(video.fileId) }) { Text("Clear Telegram match") }
                                 } else {
                                     val hint = LocalMediaFilenameParser.parse(video.fileName)
                                     Button(onClick = {
@@ -176,8 +178,20 @@ actual fun TelegramSettingsScreen() {
                                         Text(if (matchingFileId == video.fileId) "Searching TMDB…" else "Find TMDB match")
                                     }
                                     matchCandidates[video.fileId].orEmpty().take(5).forEach { candidate ->
-                                        Button(onClick = { matchedItems = matchedItems + (video.fileId to candidate) }) {
-                                            Text("${candidate.name} ${candidate.releaseInfo.orEmpty()} · Select")
+                                        Button(onClick = {
+                                            scope.launch {
+                                                runCatching {
+                                                    LibraryRepository.ensureLoaded()
+                                                    val libraryItem = candidate.toLibraryItem(System.currentTimeMillis())
+                                                    val alreadySaved = LibraryRepository.uiState.value.items.any {
+                                                        it.id == libraryItem.id && it.type == libraryItem.type
+                                                    }
+                                                    if (!alreadySaved) LibraryRepository.toggleSaved(libraryItem)
+                                                    TelegramTdlibPlatform.saveMatch(video.fileId, candidate)
+                                                }.onFailure { error = it.message ?: "Could not save this TMDB match" }
+                                            }
+                                        }) {
+                                            Text("${candidate.name} ${candidate.releaseInfo.orEmpty()} · Add to NuvioMS")
                                         }
                                     }
                                 }
