@@ -38,7 +38,9 @@ import com.nuvio.app.features.tmdb.TmdbMetadataService
 import kotlinx.coroutines.launch
 
 @Composable
-actual fun TelegramSettingsScreen() {
+actual fun TelegramSettingsScreen(
+    onPlayVideo: (sourceUrl: String, title: String, metaId: String, metaType: String, poster: String?) -> Unit,
+) {
     val auth by TelegramTdlibPlatform.state.collectAsStateWithLifecycle()
     val chats by TelegramTdlibPlatform.chats.collectAsStateWithLifecycle()
     val videos by TelegramTdlibPlatform.videos.collectAsStateWithLifecycle()
@@ -202,6 +204,28 @@ actual fun TelegramSettingsScreen() {
                                     }
                                 }
                                 val state = downloads[video.fileId]
+                                if (state == TelegramDownloadState.COMPLETE && !video.localPath.isNullOrBlank()) {
+                                    Button(onClick = {
+                                        if (matched == null) {
+                                            error = "Match this Telegram video with TMDB before playing it in NuvioMS."
+                                        } else {
+                                            val localFile = java.io.File(video.localPath)
+                                            if (localFile.isFile && localFile.length() > 0L) {
+                                                onPlayVideo(
+                                                    android.net.Uri.fromFile(localFile).toString(),
+                                                    matched.name,
+                                                    matched.id,
+                                                    matched.type,
+                                                    matched.poster,
+                                                )
+                                            } else {
+                                                error = "The downloaded Telegram file is not available on this device."
+                                            }
+                                        }
+                                    }, enabled = matched != null) {
+                                        Text("Play in NuvioMS")
+                                    }
+                                }
                                 val totalMb = video.totalBytes / (1024.0 * 1024.0)
                                 val downloadedMb = video.downloadedBytes / (1024.0 * 1024.0)
                                 Text(
