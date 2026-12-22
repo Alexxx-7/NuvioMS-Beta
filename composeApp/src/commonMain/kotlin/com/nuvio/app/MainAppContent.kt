@@ -1204,68 +1204,29 @@ internal fun MainAppContent(
         val onPlay: ContentPlayAction =
             { type, videoId, parentMetaId, parentMetaType, title, logo, poster, background, seasonNumber, episodeNumber, episodeTitle, episodeThumbnail, pauseDescription, resumePositionMs ->
                 coroutineScope.launch {
-                    val localHandled = when {
-                        type.lowercase() in setOf("series", "tv") && seasonNumber != null && episodeNumber != null ->
-                            openMatchingLocalEpisode(parentMetaId, title, seasonNumber, episodeNumber, videoId)
-                        type.equals("movie", ignoreCase = true) ->
-                            openMatchingLocalMovie(title)
-                        else -> false
-                    }
-                    if (!localHandled) {
-                        launchPlaybackWithDownloadPreference(
-                            type = type,
-                            videoId = videoId,
-                            parentMetaId = parentMetaId,
-                            parentMetaType = parentMetaType,
-                            title = title,
-                            logo = logo,
-                            poster = poster,
-                            background = background,
-                            seasonNumber = seasonNumber,
-                            episodeNumber = episodeNumber,
-                            episodeTitle = episodeTitle,
-                            episodeThumbnail = episodeThumbnail,
-                            pauseDescription = pauseDescription,
-                            resumePositionMs = resumePositionMs,
-                            resumeProgressFraction = null,
-                            manualSelection = false,
-                            startFromBeginning = false,
-                        )
-                    }
+                    launchPlaybackWithDownloadPreference(
+                        type = type,
+                        videoId = videoId,
+                        parentMetaId = parentMetaId,
+                        parentMetaType = parentMetaType,
+                        title = title,
+                        logo = logo,
+                        poster = poster,
+                        background = background,
+                        seasonNumber = seasonNumber,
+                        episodeNumber = episodeNumber,
+                        episodeTitle = episodeTitle,
+                        episodeThumbnail = episodeThumbnail,
+                        pauseDescription = pauseDescription,
+                        resumePositionMs = resumePositionMs,
+                        resumeProgressFraction = null,
+                        manualSelection = true,
+                        startFromBeginning = false,
+                    )
                 }
             }
 
-        val onPlayManually: ContentPlayAction =
-            { type, videoId, parentMetaId, parentMetaType, title, logo, poster, background, seasonNumber, episodeNumber, episodeTitle, episodeThumbnail, pauseDescription, resumePositionMs ->
-                coroutineScope.launch {
-                    val localHandled = if (type.lowercase() in setOf("series", "tv") && seasonNumber != null && episodeNumber != null) {
-                        openMatchingLocalEpisode(parentMetaId, title, seasonNumber, episodeNumber, videoId)
-                    } else {
-                        false
-                    }
-                    if (!localHandled) {
-                        launchPlaybackWithDownloadPreference(
-                            type = type,
-                            videoId = videoId,
-                            parentMetaId = parentMetaId,
-                            parentMetaType = parentMetaType,
-                            title = title,
-                            logo = logo,
-                            poster = poster,
-                            background = background,
-                            seasonNumber = seasonNumber,
-                            episodeNumber = episodeNumber,
-                            episodeTitle = episodeTitle,
-                            episodeThumbnail = episodeThumbnail,
-                            pauseDescription = pauseDescription,
-                            resumePositionMs = resumePositionMs,
-                            resumeProgressFraction = null,
-                            manualSelection = true,
-                            startFromBeginning = false,
-                        )
-                    }
-                }
-            }
+        val onPlayManually: ContentPlayAction = onPlay
 
         LaunchedEffect(Unit) {
             if (!ownsAppRuntime) return@LaunchedEffect
