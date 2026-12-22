@@ -96,7 +96,7 @@ internal fun resolveUnifiedPlayableEpisode(
     }
 }
 
-private val playableTrailingYear = Regex("""(?:[\s._-]+|[\[(])(?:19|20)\d{2}[\])]?$""")
+private val playableTrailingYear = Regex("""\s*[\[(](19|20)\d{2}[\])]$""")
 
 internal fun normalizePlayableSeriesTitle(value: String): String =
     value.trim()
