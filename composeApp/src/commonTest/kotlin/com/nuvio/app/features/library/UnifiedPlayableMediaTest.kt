@@ -38,14 +38,14 @@ class UnifiedPlayableMediaTest {
     fun localEpisodeMatchesNormalizedSeriesTitle() {
         val local = candidate("local:carrie", UnifiedPlayableSource.Local, title = "Carrie (2025)")
         val result = resolveUnifiedPlayableEpisode(
-            listOf(local), "tmdb:123", "Carrie 2025", 1, 2,
+            listOf(local), "tmdb:123", "Carrie", 1, 2,
         )
         assertEquals("local:carrie", result?.stableId)
     }
 
     @Test
-    fun localEpisodeMatchesSeriesTitleWithoutFilenameYear() {
-        val local = candidate("local:carrie", UnifiedPlayableSource.Local, title = "Carrie (2025)")
+    fun localEpisodeMatchesBracketedYearVariant() {
+        val local = candidate("local:carrie", UnifiedPlayableSource.Local, title = "Carrie [2025]")
         val result = resolveUnifiedPlayableEpisode(
             listOf(local), "tmdb:123", "Carrie", 1, 2,
         )
