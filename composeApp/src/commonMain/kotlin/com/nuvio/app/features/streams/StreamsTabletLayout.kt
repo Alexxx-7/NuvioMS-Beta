@@ -29,6 +29,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import com.nuvio.app.features.library.LocalMediaEntry
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
@@ -76,6 +77,8 @@ internal fun TabletStreamsLayout(
     resumeProgressFraction: Float?,
     onStreamSelected: (stream: StreamItem, resumePositionMs: Long?, resumeProgressFraction: Float?) -> Unit,
     onStreamLongPress: (StreamItem) -> Unit,
+    localMediaEntry: LocalMediaEntry?,
+    onLocalMediaSelected: () -> Unit,
     onRefresh: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -225,6 +228,8 @@ internal fun TabletStreamsLayout(
                                 appendInstantServiceToDefaultName = appendInstantServiceToDefaultName,
                                 onStreamSelected = onStreamSelected,
                                 onStreamLongPress = onStreamLongPress,
+                                localMediaEntry = localMediaEntry,
+                                onLocalMediaSelected = onLocalMediaSelected,
                                 resumePositionMs = resumePositionMs,
                                 resumeProgressFraction = resumeProgressFraction,
                                 modifier = Modifier.weight(1f),
