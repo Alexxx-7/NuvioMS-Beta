@@ -390,7 +390,7 @@ private fun LocalMediaSeriesHeader(
                         sourceTitle = series.title,
                         sourceYear = firstHint?.year,
                         candidateTitle = candidate.name,
-                        candidateYear = candidate.releaseInfo?.toIntOrNull(),
+                        candidateYear = localMediaReleaseYear(candidate.releaseInfo),
                     )
                     val isSaved = "${candidate.type}|${candidate.id}" in savedMatchKeys
                     Column(
