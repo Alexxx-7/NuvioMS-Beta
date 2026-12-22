@@ -50,6 +50,8 @@ internal fun LazyListScope.LocalMediaLibraryContent(
     savedMatchKeys: Set<String> = emptySet(),
     searchExpanded: Boolean = false,
     showUnmatched: Boolean = false,
+    onToggleSearch: () -> Unit = {},
+    onToggleUnmatched: () -> Unit = {},
     searchQuery: String = "",
     onSearchQueryChange: (String) -> Unit = {},
     mediaFilter: String = "All",
@@ -80,13 +82,13 @@ internal fun LazyListScope.LocalMediaLibraryContent(
                     IconButton(onClick = onRefresh) {
                         Icon(Icons.Rounded.Refresh, contentDescription = "Rescan folder")
                     }
-                    IconButton(onClick = { onSearchQueryChange(if (searchExpanded) "" else searchQuery) }) {
+                    IconButton(onClick = onToggleSearch) {
                         Icon(
                             if (searchExpanded) Icons.Rounded.Close else Icons.Rounded.Search,
                             contentDescription = if (searchExpanded) "Close search" else "Search Your Media",
                         )
                     }
-                    IconButton(onClick = { /* controlled by the parent toolbar action */ }) {
+                    IconButton(onClick = onToggleUnmatched) {
                         Icon(
                             Icons.Rounded.FilterList,
                             contentDescription = if (showUnmatched) "Showing unmatched" else "Unmatched items",
