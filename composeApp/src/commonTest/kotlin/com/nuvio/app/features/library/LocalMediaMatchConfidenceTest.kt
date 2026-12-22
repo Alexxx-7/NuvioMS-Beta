@@ -20,6 +20,11 @@ class LocalMediaMatchConfidenceTest {
     }
 
     @Test
+    fun parenthesizedReleaseYearDoesNotBreakTitleMatch() {
+        assertEquals("carrie", normalizeLocalMediaMatchTitle("Carrie (2025)"))
+    }
+
+    @Test
     fun differentTitleNeedsManualReview() {
         assertEquals(LocalMediaMatchConfidence.REVIEW, localMediaMatchConfidence("Alien", 1979, "Aliens", 1986))
     }
