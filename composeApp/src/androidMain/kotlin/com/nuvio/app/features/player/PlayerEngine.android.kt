@@ -833,7 +833,11 @@ private fun ExoPlayerSurface(
                 latestOnError.value(null)
                 return
             }
-            if (onDecoderFailure != null) {
+            // Local SAF sources may use the alternate engine only for an actual
+            // decoder failure. IO, permission, and malformed-source errors must stay
+            // on the normal error path; switching engines for those errors can crash
+            // the native player and close the app.
+            if (onDecoderFailure != null && error.isDecoderFailure()) {
                 onDecoderFailure()
                 return
             }
