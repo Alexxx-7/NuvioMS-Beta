@@ -15,7 +15,7 @@ import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.FilterList
+import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.DropdownMenu
@@ -62,6 +62,8 @@ internal fun LazyListScope.LocalMediaLibraryContent(
     onPlay: (LocalMediaEntry) -> Unit,
 ) {
     item(key = "local-media-toolbar") {
+        var menuExpanded by rememberSaveable { mutableStateOf(false) }
+        var pickerRequested by rememberSaveable { mutableStateOf(false) }
         Column(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -72,16 +74,56 @@ internal fun LazyListScope.LocalMediaLibraryContent(
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("Local Media", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text("Your Media", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                     Text(
-                        result?.let { "${it.entries.size} videos · ${it.folderName}" } ?: "Choose a folder on your device or SD card",
+                        result?.let { "${it.entries.size} local videos · ${it.folderName}" } ?: "Choose a folder on your device or SD card",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = onRefresh) {
-                        Icon(Icons.Rounded.Refresh, contentDescription = "Rescan folder")
+                    Box {
+                        IconButton(onClick = { menuExpanded = true }) {
+                            Icon(Icons.Rounded.MoreVert, contentDescription = "Media options")
+                        }
+                        DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
+                            DropdownMenuItem(
+                                text = { Text("Choose folder") },
+                                onClick = {
+                                    menuExpanded = false
+                                    pickerRequested = true
+                                },
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Rescan folder") },
+                                onClick = {
+                                    menuExpanded = false
+                                    onRefresh()
+                                },
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Sort: ${sortOption.label}") },
+                                onClick = { menuExpanded = false },
+                                trailingIcon = {
+                                    Icon(Icons.Rounded.FilterList, contentDescription = null)
+                                },
+                            )
+                            LocalMediaSortOption.values().forEach { option ->
+                                DropdownMenuItem(
+                                    text = { Text(option.label) },
+                                    onClick = {
+                                        onSortOptionChange(option)
+                                        menuExpanded = false
+                                    },
+                                )
+                            }
+                        }
+                    }
+                    TextButton(onClick = onToggleUnmatched) {
+                        Text(
+                            if (showUnmatched) "All" else "Unmatched",
+                            color = if (showUnmatched) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                        )
                     }
                     IconButton(onClick = onToggleSearch) {
                         Icon(
@@ -89,31 +131,14 @@ internal fun LazyListScope.LocalMediaLibraryContent(
                             contentDescription = if (searchExpanded) "Close search" else "Search Your Media",
                         )
                     }
-                    IconButton(onClick = onToggleUnmatched) {
-                        Icon(
-                            Icons.Rounded.FilterList,
-                            contentDescription = if (showUnmatched) "Showing unmatched" else "Unmatched items",
-                            tint = if (showUnmatched) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
                 }
             }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Text(
-                    "Local",
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                    color = MaterialTheme.colorScheme.primary,
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                if (onDownloadsClick != null) {
-                    TextButton(onClick = onDownloadsClick) { Text("Downloads") }
-                }
-            }
-            LocalMediaFolderPicker(onScanResult = onScanResult, onError = onError)
+            LocalMediaFolderPicker(
+                pickerRequested = pickerRequested,
+                onPickerRequestHandled = { pickerRequested = false },
+                onScanResult = onScanResult,
+                onError = onError,
+            )
             if (searchExpanded) {
                 OutlinedTextField(
                     value = searchQuery,
@@ -146,7 +171,6 @@ internal fun LazyListScope.LocalMediaLibraryContent(
                     }
                 }
             }
-            LocalMediaSortMenu(sortOption = sortOption, onSortOptionChange = onSortOptionChange)
             if (!error.isNullOrBlank()) {
                 Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
             }
