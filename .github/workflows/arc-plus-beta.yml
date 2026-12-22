@@ -27,17 +27,34 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v6
 
+      - name: Locate latest successful Telegram TDLib runtime
+        id: tdlib
+        if: github.event_name == 'push'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const runs = await github.rest.actions.listWorkflowRuns({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              workflow_id: "telegram-tdlib.yml",
+              branch: "arc-plus-development",
+              status: "success",
+              per_page: 20
+            });
+            const run = runs.data.workflow_runs.find(item => item.head_sha !== context.sha);
+            if (!run) core.setFailed("No earlier successful Telegram TDLib runtime build was found.");
+            else core.setOutput("run_id", String(run.id));
+
       - name: Download and stage Telegram TDLib runtime
-        if: github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success'
+        if: (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success') || (github.event_name == 'push' && steps.tdlib.outputs.run_id != '')
         uses: actions/download-artifact@v4
         with:
           name: nuvioms-telegram-tdlib-arm64
-          run-id: ${{ github.event.workflow_run.id }}
+          run-id: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.id || steps.tdlib.outputs.run_id }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
           path: ${{ runner.temp }}/tdlib-artifact
-
       - name: Install Telegram runtime into Android source set
-        if: github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success'
+        if: (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success') || (github.event_name == 'push' && steps.tdlib.outputs.run_id != '')
         shell: bash
         run: |
           set -euo pipefail
