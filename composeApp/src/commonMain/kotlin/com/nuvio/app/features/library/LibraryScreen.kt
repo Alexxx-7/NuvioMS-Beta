@@ -143,31 +143,6 @@ fun LibraryScreen(
         DownloadsRepository.ensureLoaded()
         DownloadsRepository.uiState
     }.collectAsStateWithLifecycle()
-    val mergedLocalMediaResult = remember(localMediaResult, downloadsUiState.items) {
-        val downloadedEntries = downloadsUiState.completedItems.mapNotNull { item ->
-            val uri = DownloadsRepository.playableLocalFileUri(item) ?: return@mapNotNull null
-            LocalMediaEntry(
-                uri = uri,
-                displayName = item.fileName,
-                sizeBytes = null,
-                modifiedAtMillis = item.updatedAtEpochMs,
-                mimeType = "video/*",
-                hint = LocalMediaFilenameHint(
-                    title = item.episodeTitle?.takeIf { item.isEpisode } ?: item.title,
-                    season = item.seasonNumber,
-                    episode = item.episodeNumber,
-                ),
-                downloadId = item.id,
-            )
-        }
-        val merged = (localMediaResult?.entries.orEmpty() + downloadedEntries)
-            .distinctBy { it.uri }
-        if (localMediaResult == null && merged.isEmpty()) null
-        else LocalMediaScanResult(
-            folderName = localMediaResult?.folderName ?: "Your Media",
-            entries = merged,
-        )
-    }
     val cloudUiState by CloudLibraryRepository.uiState.collectAsStateWithLifecycle()
     val cloudSettings by remember {
         DebridSettingsRepository.ensureLoaded()
@@ -197,6 +172,32 @@ fun LibraryScreen(
     }
     var serverShelves by remember { mutableStateOf<List<LibraryServerShelf>?>(null) }
     var localMediaResult by remember { mutableStateOf<LocalMediaScanResult?>(null) }
+    val mergedLocalMediaResult = remember(localMediaResult, downloadsUiState.items) {
+        val downloadedEntries = downloadsUiState.completedItems.mapNotNull { item ->
+            val uri = DownloadsRepository.playableLocalFileUri(item) ?: return@mapNotNull null
+            LocalMediaEntry(
+                uri = uri,
+                displayName = item.fileName,
+                sizeBytes = null,
+                modifiedAtMillis = item.updatedAtEpochMs,
+                mimeType = "video/*",
+                hint = LocalMediaFilenameHint(
+                    title = item.episodeTitle?.takeIf { item.isEpisode } ?: item.title,
+                    season = item.seasonNumber,
+                    episode = item.episodeNumber,
+                ),
+                downloadId = item.id,
+            )
+        }
+        val merged = (localMediaResult?.entries.orEmpty() + downloadedEntries)
+            .distinctBy { it.uri }
+        if (localMediaResult == null && merged.isEmpty()) null
+        else LocalMediaScanResult(
+            folderName = localMediaResult?.folderName ?: "Your Media",
+            entries = merged,
+        )
+    }
+
     var localMediaMatches by remember { mutableStateOf<Map<String, List<MetaPreview>>>(emptyMap()) }
     var localMediaError by remember { mutableStateOf<String?>(null) }
     var localMediaRefresh by remember { mutableStateOf(0) }
