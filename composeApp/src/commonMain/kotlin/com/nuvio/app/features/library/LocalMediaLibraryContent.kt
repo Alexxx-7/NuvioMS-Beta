@@ -24,13 +24,13 @@ import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.FilterList
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.TextButton
 import com.nuvio.app.core.ui.NuvioDropdownChip
 import com.nuvio.app.core.ui.NuvioInputField
 import com.nuvio.app.core.ui.NuvioTokens
 import com.nuvio.app.core.ui.NuvioDropdownOption
+import com.nuvio.app.core.ui.Menu
+import com.nuvio.app.core.ui.MenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -110,63 +110,52 @@ internal fun LazyListScope.LocalMediaLibraryContent(
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                        DropdownMenu(
+                        Menu(
                             expanded = menuExpanded,
                             onDismissRequest = { menuExpanded = false },
+                            modifier = Modifier.width(232.dp),
                         ) {
-                            Surface(
-                                shape = MaterialTheme.shapes.large,
-                                color = MaterialTheme.colorScheme.surfaceContainer,
-                                tonalElevation = 5.dp,
-                            ) {
-                                Column(modifier = Modifier.width(224.dp).padding(vertical = 6.dp)) {
-                                    Text(
-                                        "YOUR MEDIA",
-                                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        fontWeight = FontWeight.SemiBold,
-                                    )
-                                    DropdownMenuItem(
-                                        text = { Text("Choose folder") },
-                                        leadingIcon = { Icon(Icons.Rounded.Movie, contentDescription = null) },
-                                        onClick = {
-                                            menuExpanded = false
-                                            pickerRequested = true
-                                        },
-                                    )
-                                    DropdownMenuItem(
-                                        text = { Text("Rescan folder") },
-                                        leadingIcon = { Icon(Icons.Rounded.Refresh, contentDescription = null) },
-                                        onClick = {
-                                            menuExpanded = false
-                                            onRefresh()
-                                        },
-                                    )
-                                    androidx.compose.material3.HorizontalDivider(
-                                        modifier = Modifier.padding(vertical = 5.dp),
-                                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
-                                    )
-                                    DropdownMenuItem(
-                                        text = { Text("Sort by  ·  ${sortOption.label}") },
-                                        leadingIcon = { Icon(Icons.Rounded.FilterList, contentDescription = null) },
-                                        onClick = { menuExpanded = false },
-                                    )
-                                    LocalMediaSortOption.values().forEach { option ->
-                                        DropdownMenuItem(
-                                            text = { Text(option.label) },
-                                            onClick = {
-                                                onSortOptionChange(option)
-                                                menuExpanded = false
-                                            },
-                                            trailingIcon = {
-                                                if (option == sortOption) {
-                                                    Icon(Icons.Rounded.Check, contentDescription = "Selected")
-                                                }
-                                            },
-                                        )
-                                    }
-                                }
+                            Text(
+                                "YOUR MEDIA",
+                                modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            MenuItem(
+                                text = "Choose folder",
+                                onClick = {
+                                    menuExpanded = false
+                                    pickerRequested = true
+                                },
+                            )
+                            MenuItem(
+                                text = "Rescan folder",
+                                onClick = {
+                                    menuExpanded = false
+                                    onRefresh()
+                                },
+                            )
+                            androidx.compose.material3.HorizontalDivider(
+                                modifier = Modifier.padding(vertical = 6.dp, horizontal = 12.dp),
+                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
+                            )
+                            Text(
+                                "SORT BY",
+                                modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            LocalMediaSortOption.values().forEach { option ->
+                                MenuItem(
+                                    text = option.label,
+                                    selected = option == sortOption,
+                                    onClick = {
+                                        onSortOptionChange(option)
+                                        menuExpanded = false
+                                    },
+                                )
                             }
                         }
                     }
