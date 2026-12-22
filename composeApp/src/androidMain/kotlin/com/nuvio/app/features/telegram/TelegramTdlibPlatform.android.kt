@@ -258,11 +258,13 @@ object TelegramTdlibPlatform {
             else -> TelegramDownloadState.STARTING
         }
         mutableDownloads.value = mutableDownloads.value + (file.id to status)
-        if (status == TelegramDownloadState.COMPLETE && localPath.isNotBlank()) {
-            // The path is exposed as a completed local file for the app's playback layer.
-            mutableVideos.value = mutableVideos.value.map {
-                if (it.fileId == file.id) it.copy(localPath = localPath) else it
-            }
+        mutableVideos.value = mutableVideos.value.map {
+            if (it.fileId == file.id) it.copy(
+                localPath = localPath.takeIf(String::isNotBlank),
+                downloadedBytes = file.local?.downloadedSize ?: 0L,
+                downloadedPrefixBytes = file.local?.downloadedPrefixSize ?: 0L,
+                totalBytes = file.size,
+            ) else it
         }
     }
 
