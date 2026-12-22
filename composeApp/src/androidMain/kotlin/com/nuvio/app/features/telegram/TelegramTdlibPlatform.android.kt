@@ -207,6 +207,22 @@ object TelegramTdlibPlatform {
         }
     }
 
+    /**
+     * Starts or reuses a TDLib download and returns a loopback URL that ExoPlayer
+     * can read progressively as TDLib writes the local file.
+     */
+    fun streamVideo(fileId: Int): String {
+        require(streamSnapshot(fileId) != null) { "Telegram video is no longer indexed" }
+        val current = downloads.value[fileId]
+        if (current != TelegramDownloadState.DOWNLOADING &&
+            current != TelegramDownloadState.STARTING &&
+            current != TelegramDownloadState.COMPLETE
+        ) {
+            downloadVideo(fileId)
+        }
+        return TelegramLocalStreamServer.urlFor(fileId)
+    }
+
     fun cancelVideoDownload(fileId: Int) {
         send(TdApi.CancelDownloadFile(fileId, false)) { result ->
             if (result is TdApi.Ok) {
