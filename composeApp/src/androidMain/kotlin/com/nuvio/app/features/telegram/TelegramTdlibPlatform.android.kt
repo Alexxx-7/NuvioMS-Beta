@@ -266,7 +266,12 @@ object TelegramTdlibPlatform {
                 totalBytes = file.size,
             ) else it
         }
+        TelegramLocalStreamServer.notifyFileChanged()
     }
+
+    /** Snapshot used by the loopback HTTP bridge; null means the item is no longer indexed. */
+    fun streamSnapshot(fileId: Int): TelegramVideoEntry? =
+        mutableVideos.value.firstOrNull { it.fileId == fileId }
 
     @Synchronized
     fun logOut() {
