@@ -82,6 +82,8 @@ import com.nuvio.app.features.cloud.CloudLibraryItemType
 import com.nuvio.app.features.cloud.CloudLibraryRepository
 import com.nuvio.app.features.cloud.CloudLibraryUiState
 import com.nuvio.app.features.debrid.DebridSettingsRepository
+import com.nuvio.app.features.downloads.DownloadsRepository
+import com.nuvio.app.features.downloads.DownloadStatus
 import com.nuvio.app.features.home.HomeCatalogSection
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.home.components.HomeEmptyStateCard
@@ -136,6 +138,35 @@ fun LibraryScreen(
     val libraryPosterScreens by CustomPosterUrlRepository.enabledScreens.collectAsStateWithLifecycle()
     val effectivePosterPattern = remember(libraryPosterPattern, libraryPosterScreens) {
         if (CustomPosterScreen.LIBRARY in libraryPosterScreens) libraryPosterPattern else ""
+    }
+    val downloadsUiState by remember {
+        DownloadsRepository.ensureLoaded()
+        DownloadsRepository.uiState
+    }.collectAsStateWithLifecycle()
+    val mergedLocalMediaResult = remember(localMediaResult, downloadsUiState.items) {
+        val downloadedEntries = downloadsUiState.completedItems.mapNotNull { item ->
+            val uri = DownloadsRepository.playableLocalFileUri(item) ?: return@mapNotNull null
+            LocalMediaEntry(
+                uri = uri,
+                displayName = item.fileName,
+                sizeBytes = null,
+                modifiedAtMillis = item.updatedAtEpochMs,
+                mimeType = "video/*",
+                hint = LocalMediaFilenameHint(
+                    title = item.episodeTitle?.takeIf { item.isEpisode } ?: item.title,
+                    season = item.seasonNumber,
+                    episode = item.episodeNumber,
+                ),
+                downloadId = item.id,
+            )
+        }
+        val merged = (localMediaResult?.entries.orEmpty() + downloadedEntries)
+            .distinctBy { it.uri }
+        if (localMediaResult == null && merged.isEmpty()) null
+        else LocalMediaScanResult(
+            folderName = localMediaResult?.folderName ?: "Your Media",
+            entries = merged,
+        )
     }
     val cloudUiState by CloudLibraryRepository.uiState.collectAsStateWithLifecycle()
     val cloudSettings by remember {
@@ -314,8 +345,8 @@ fun LibraryScreen(
         }
     }
 
-    LaunchedEffect(localMediaResult) {
-        val entries = localMediaResult?.entries.orEmpty()
+    LaunchedEffect(mergedLocalMediaResult) {
+        val entries = mergedLocalMediaResult?.entries.orEmpty()
         localMediaMatches = emptyMap()
         val uniqueHints = entries.mapNotNull { entry ->
             val hint = entry.hint ?: return@mapNotNull null
@@ -482,7 +513,7 @@ fun LibraryScreen(
 
             if (sourceMode == LibraryViewMode.LocalMedia) {
                 LocalMediaLibraryContent(
-                    result = localMediaResult,
+                    result = mergedLocalMediaResult,
                     error = localMediaError,
                     onScanResult = { localMediaResult = it; localMediaError = null },
                     onError = { localMediaError = it },
