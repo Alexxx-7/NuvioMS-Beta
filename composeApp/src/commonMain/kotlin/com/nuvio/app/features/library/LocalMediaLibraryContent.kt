@@ -22,6 +22,8 @@ import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.ArrowDropDown
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.FilterList
 import androidx.compose.material3.Icon
@@ -74,6 +76,7 @@ internal fun LazyListScope.LocalMediaLibraryContent(
 ) {
     item(key = "local-media-toolbar") {
         var menuExpanded by rememberSaveable { mutableStateOf(false) }
+        var mediaFilterExpanded by rememberSaveable { mutableStateOf(false) }
         var pickerRequested by rememberSaveable { mutableStateOf(false) }
         Column(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
@@ -146,7 +149,7 @@ internal fun LazyListScope.LocalMediaLibraryContent(
                     ) {
                         TextButton(onClick = onToggleUnmatched) {
                             Text(
-                                if (showUnmatched) "All" else "Unmatched",
+                                if (showUnmatched) "‹ Your Media" else "Unmatched",
                                 color = if (showUnmatched) MaterialTheme.colorScheme.onSecondaryContainer
                                     else MaterialTheme.colorScheme.onSurface,
                             )
@@ -182,24 +185,36 @@ internal fun LazyListScope.LocalMediaLibraryContent(
                     placeholder = { Text("Search movies, series or episodes") },
                 )
             }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                listOf("All", "Movies", "Series").forEach { filter ->
-                    Surface(
-                        modifier = Modifier.clickable { onMediaFilterChange(filter) },
-                        color = if (mediaFilter == filter) MaterialTheme.colorScheme.primaryContainer
-                            else MaterialTheme.colorScheme.surfaceContainerLow,
-                        shape = MaterialTheme.shapes.extraLarge,
-                    ) {
-                        Text(
-                            filter,
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-                            color = if (mediaFilter == filter) MaterialTheme.colorScheme.onPrimaryContainer
-                                else MaterialTheme.colorScheme.onSurfaceVariant,
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = if (mediaFilter == filter) FontWeight.SemiBold else FontWeight.Normal,
+            Box {
+                Surface(
+                    shape = MaterialTheme.shapes.large,
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                ) {
+                    TextButton(onClick = { mediaFilterExpanded = true }) {
+                        Text(mediaFilter, color = MaterialTheme.colorScheme.onSurface)
+                        Icon(
+                            Icons.Rounded.ArrowDropDown,
+                            contentDescription = "Choose media type",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+                DropdownMenu(
+                    expanded = mediaFilterExpanded,
+                    onDismissRequest = { mediaFilterExpanded = false },
+                ) {
+                    listOf("All", "Movies", "Series").forEach { filter ->
+                        DropdownMenuItem(
+                            text = { Text(filter) },
+                            leadingIcon = {
+                                if (mediaFilter == filter) {
+                                    Icon(Icons.Rounded.Check, contentDescription = "Selected")
+                                }
+                            },
+                            onClick = {
+                                onMediaFilterChange(filter)
+                                mediaFilterExpanded = false
+                            },
                         )
                     }
                 }
@@ -234,7 +249,11 @@ internal fun LazyListScope.LocalMediaLibraryContent(
                 ) == LocalMediaMatchConfidence.STRONG
         }
     }
-    val entries = if (showUnmatched) typedEntries.filterNot(::hasStrongMatch) else typedEntries
+    val entries = if (showUnmatched) {
+        typedEntries.filterNot(::hasStrongMatch)
+    } else {
+        typedEntries.filter(::hasStrongMatch)
+    }
     if (entries.isEmpty()) {
         item(key = "local-media-empty") {
             Text(
@@ -243,7 +262,8 @@ internal fun LazyListScope.LocalMediaLibraryContent(
                     allEntries.isEmpty() -> "No video files found in this folder."
                     mediaFilter != "All" && searchedEntries.isNotEmpty() ->
                         "No ${mediaFilter.lowercase()} match the current search."
-                    else -> "No local videos match your search."
+                    showUnmatched -> "No unmatched videos found."
+                    else -> "No matched videos found yet. Open Unmatched to review files that need matching."
                 },
                 modifier = Modifier.fillMaxWidth().padding(24.dp),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
