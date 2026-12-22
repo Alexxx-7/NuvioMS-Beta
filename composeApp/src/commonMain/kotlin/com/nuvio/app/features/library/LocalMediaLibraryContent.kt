@@ -242,12 +242,10 @@ internal fun LazyListScope.LocalMediaLibraryContent(
                 val candidates = matches[queryKey].orEmpty()
                     .filter { it.type.equals(expectedType, ignoreCase = true) }
                     .distinctBy { "${it.type}|${it.id}" }
-                if (candidates.isEmpty()) return false
-
                 // A result from the matching TMDB media-type query is the resolved metadata
                 // used by the poster/details UI. Keep Movies and Series classification aligned
                 // with that UI instead of re-testing the provider's display title.
-                return true
+                return hasLocalMediaMetadataResult(hint.isEpisode, candidates.map { it.type })
             }
             val visibleEntries = if (showUnmatched) {
                 typedEntries.filterNot(::hasStrongMatch)
