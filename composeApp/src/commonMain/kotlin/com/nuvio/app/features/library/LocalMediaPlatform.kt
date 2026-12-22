@@ -10,6 +10,7 @@ data class LocalMediaEntry(
     val modifiedAtMillis: Long?,
     val mimeType: String?,
     val hint: LocalMediaFilenameHint?,
+    val downloadId: String? = null,
 )
 
 data class LocalMediaScanResult(
