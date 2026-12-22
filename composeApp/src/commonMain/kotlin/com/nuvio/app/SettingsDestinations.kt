@@ -13,6 +13,9 @@ import com.nuvio.app.features.collection.FolderDetailRepository
 import com.nuvio.app.features.collection.FolderDetailScreen
 import com.nuvio.app.features.home.HomeCatalogSection
 import com.nuvio.app.features.settings.SettingsScreen
+import com.nuvio.app.features.player.PlayerLaunch
+import com.nuvio.app.features.player.PlayerLaunchStore
+import com.nuvio.app.features.profiles.ProfileRepository
 import com.nuvio.app.navigation.AppRoute
 import com.nuvio.app.navigation.CollectionEditorPageRoute
 import com.nuvio.app.navigation.CollectionEditorRoute
@@ -20,6 +23,7 @@ import com.nuvio.app.navigation.CollectionsRoute
 import com.nuvio.app.navigation.FolderDetailRoute
 import com.nuvio.app.navigation.NuvioNavigator
 import com.nuvio.app.navigation.PartyRoute
+import com.nuvio.app.navigation.PlayerRoute
 import com.nuvio.app.navigation.SettingsPageRoute
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.party_title
@@ -54,6 +58,26 @@ internal fun SettingsRootDestination(
             navController.navigate(SettingsPageRoute(pageName, title))
         },
         onExternalBack = onBack,
+        onTelegramPlayVideo = { sourceUrl, title, metaId, metaType, poster ->
+            val normalizedType = if (metaType.equals("movie", ignoreCase = true)) "movie" else "series"
+            val launchId = PlayerLaunchStore.put(
+                PlayerLaunch(
+                    profileId = ProfileRepository.activeProfileId,
+                    title = title,
+                    sourceUrl = sourceUrl,
+                    poster = poster,
+                    streamTitle = "Telegram · $title",
+                    streamSubtitle = "Downloaded from Telegram",
+                    providerName = "Telegram",
+                    contentType = normalizedType,
+                    videoId = metaId,
+                    parentMetaId = metaId,
+                    parentMetaType = normalizedType,
+                    sourceFilename = sourceUrl.substringAfterLast('/'),
+                ),
+            )
+            navController.navigate(PlayerRoute(launchId = launchId, title = title))
+        },
         showInternalHeader = !useNativeNavigation,
         onCollectionsClick = {
             navController.navigate(CollectionsRoute(collectionsTitle))
