@@ -231,9 +231,16 @@ internal fun LazyListScope.LocalMediaLibraryContent(
             }
             fun hasStrongMatch(entry: LocalMediaEntry): Boolean {
                 val hint = entry.hint ?: return false
-                val key = "${hint.title.lowercase()}|${hint.year ?: 0}|${if (hint.isEpisode) "tv" else "movie"}"
                 val expectedType = if (hint.isEpisode) "series" else "movie"
-                val candidates = matches[key].orEmpty().filter { it.type.equals(expectedType, ignoreCase = true) }
+                // Search results can be indexed under a provider-normalized year/title key.
+                // Resolve by the actual metadata title as well, so a valid series match is not
+                // lost merely because the local filename has no year or a different year token.
+                val candidates = matches.values.asSequence()
+                    .flatten()
+                    .filter { it.type.equals(expectedType, ignoreCase = true) }
+                    .filter { normalizeLocalMediaMatchTitle(it.name) == normalizeLocalMediaMatchTitle(hint.title) }
+                    .distinctBy { "${it.type}|${it.id}" }
+                    .toList()
                 if (candidates.any { "${it.type}|${it.id}" in savedMatchKeys }) return true
 
                 val exactTitleMatches = candidates.filter {
@@ -352,10 +359,14 @@ private fun LocalMediaSeriesHeader(
     savedMatchKeys: Set<String>,
 ) {
     val firstHint = series.seasons.firstOrNull()?.episodes?.firstOrNull()?.hint
-    val matchKey = firstHint?.let {
-        "${it.title.lowercase()}|${it.year ?: 0}|tv"
-    }
-    val candidates = matchKey?.let(matches::get).orEmpty()
+    val candidates = firstHint?.let { hint ->
+        matches.values.asSequence()
+            .flatten()
+            .filter { it.type.equals("series", ignoreCase = true) }
+            .filter { normalizeLocalMediaMatchTitle(it.name) == normalizeLocalMediaMatchTitle(hint.title) }
+            .distinctBy { "${it.type}|${it.id}" }
+            .toList()
+    }.orEmpty()
 
     Column(
         modifier = Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 4.dp),
