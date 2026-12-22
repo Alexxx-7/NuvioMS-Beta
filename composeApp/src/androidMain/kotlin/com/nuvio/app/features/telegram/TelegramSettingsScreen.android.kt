@@ -75,6 +75,15 @@ actual fun TelegramSettingsScreen(
                 style = MaterialTheme.typography.bodyMedium,
             )
         }
+        if (auth.status == TelegramAuthStatus.ERROR && auth.detail.isNotBlank()) {
+            item {
+                Text(
+                    "Telegram error: ${auth.detail}",
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+        }
         if (auth.status == TelegramAuthStatus.DISCONNECTED || auth.status == TelegramAuthStatus.ERROR) {
             item {
                 OutlinedTextField(
