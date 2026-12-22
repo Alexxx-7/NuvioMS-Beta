@@ -279,7 +279,9 @@ private fun LocalMediaSeriesHeader(
                             item = candidate,
                             modifier = Modifier.fillMaxWidth(),
                             isInLibrary = isSaved,
-                            onClick = { onPreviewClick?.invoke(candidate) },
+                            onClick = {
+                                if (!isSaved) onSaveMatch?.invoke(candidate)
+                            },
                         )
                         Text(
                             confidence.label,
@@ -372,7 +374,9 @@ private fun LocalMediaEntryCard(
                                 item = candidate,
                                 modifier = Modifier.fillMaxWidth(),
                                 isInLibrary = isSaved,
-                                onClick = { onPreviewClick?.invoke(candidate) },
+                                onClick = {
+                                    if (!isSaved) onSaveMatch?.invoke(candidate)
+                                },
                             )
                             Text(
                                 confidence.label,
