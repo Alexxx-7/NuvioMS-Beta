@@ -29,6 +29,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.runtime.rememberCoroutineScope
+import com.nuvio.app.features.home.MetaPreview
+import com.nuvio.app.features.library.LocalMediaFilenameParser
+import com.nuvio.app.features.tmdb.TmdbMetadataService
+import kotlinx.coroutines.launch
 
 @Composable
 actual fun TelegramSettingsScreen() {
@@ -46,6 +51,10 @@ actual fun TelegramSettingsScreen() {
     var emailCode by rememberSaveable { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
     var selectedChat by rememberSaveable { mutableStateOf<Long?>(null) }
+    var matchCandidates by remember { mutableStateOf<Map<Int, List<MetaPreview>>>(emptyMap()) }
+    var matchedItems by remember { mutableStateOf<Map<Int, MetaPreview>>(emptyMap()) }
+    var matchingFileId by remember { mutableStateOf<Int?>(null) }
+    val scope = rememberCoroutineScope()
 
     LaunchedEffect(auth.status) {
         if (auth.status == TelegramAuthStatus.AUTHORIZED) TelegramTdlibPlatform.loadChats()
@@ -131,11 +140,47 @@ actual fun TelegramSettingsScreen() {
                 }
                 if (selectedChat != null) {
                     item { Text("Telegram shelf", style = MaterialTheme.typography.titleLarge) }
+                    item {
+                        Text("Unmatched Queue · ${videos.count { matchedItems[it.fileId] == null }}", style = MaterialTheme.typography.titleMedium)
+                        Text("Match videos with TMDB. Matches are kept in this screen for now.", style = MaterialTheme.typography.bodySmall)
+                    }
                     items(videos, key = { "${it.chatId}:${it.messageId}" }) { video ->
                         Card(Modifier.fillMaxWidth()) {
                             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Text(video.fileName, style = MaterialTheme.typography.titleMedium)
                                 if (video.caption.isNotBlank()) Text(video.caption, style = MaterialTheme.typography.bodySmall)
+                                val matched = matchedItems[video.fileId]
+                                if (matched != null) {
+                                    Text("Matched: ${matched.name} · ${matched.releaseInfo.orEmpty()}", color = MaterialTheme.colorScheme.primary)
+                                    Button(onClick = { matchedItems = matchedItems - video.fileId }) { Text("Clear match") }
+                                } else {
+                                    val hint = LocalMediaFilenameParser.parse(video.fileName)
+                                    Button(onClick = {
+                                        if (hint == null) {
+                                            error = "Could not identify a title from this filename."
+                                        } else {
+                                            matchingFileId = video.fileId
+                                            scope.launch {
+                                                val results = runCatching {
+                                                    TmdbMetadataService.searchLocalMedia(hint.title, hint.year, hint.isEpisode)
+                                                }.getOrElse {
+                                                    error = it.message ?: "TMDB search failed"
+                                                    emptyList()
+                                                }
+                                                matchCandidates = matchCandidates + (video.fileId to results)
+                                                matchingFileId = null
+                                                if (results.isEmpty()) error = "No TMDB results. Check that TMDB is enabled in Settings."
+                                            }
+                                        }
+                                    }, enabled = matchingFileId != video.fileId) {
+                                        Text(if (matchingFileId == video.fileId) "Searching TMDB…" else "Find TMDB match")
+                                    }
+                                    matchCandidates[video.fileId].orEmpty().take(5).forEach { candidate ->
+                                        Button(onClick = { matchedItems = matchedItems + (video.fileId to candidate) }) {
+                                            Text("${candidate.name} ${candidate.releaseInfo.orEmpty()} · Select")
+                                        }
+                                    }
+                                }
                                 val state = downloads[video.fileId]
                                 Text(
                                     when (state) {
