@@ -251,8 +251,7 @@ internal fun LazyListScope.LocalMediaLibraryContent(
         // A unique exact title with no usable metadata year is still a match candidate.
         // Multiple same-title results stay in Unmatched for review instead of guessing.
         return exactTitleMatches.size == 1 &&
-            localMediaReleaseYear(exactTitleMatches.single().releaseInfo) == null &&
-            hint.year == null
+            localMediaReleaseYear(exactTitleMatches.single().releaseInfo) == null
     }
     val entries = if (showUnmatched) {
         typedEntries.filterNot(::hasStrongMatch)
