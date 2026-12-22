@@ -3,6 +3,8 @@ package com.nuvio.app.features.library
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -37,6 +39,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.layout.ContentScale
+import coil3.compose.AsyncImage
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.home.components.HomePosterCard
 
@@ -221,46 +225,12 @@ internal fun LazyListScope.LocalMediaLibraryContent(
         }
     } else {
         val grouping = groupLocalMediaEntries(entries, sortOption)
-        grouping.series.forEach { series ->
-            item(key = "local-series-${series.title.lowercase()}") {
-                LocalMediaSeriesHeader(
-                    series = series,
-                    matches = if (showUnmatched) matches else emptyMap(),
-                    onPreviewClick = onPreviewClick,
-                    onSaveMatch = onSaveMatch,
-                    savedMatchKeys = savedMatchKeys,
-                )
-            }
-            series.seasons.forEach { season ->
-                item(key = "local-season-${series.title.lowercase()}-${season.seasonNumber}") {
-                    LocalMediaSeasonSection(
-                        seriesTitle = series.title,
-                        season = season,
-                        matches = matches,
-                        onPreviewClick = onPreviewClick,
-                        onSaveMatch = onSaveMatch,
-                        savedMatchKeys = savedMatchKeys,
-                        onPlay = onPlay,
-                        showMatchCandidates = showUnmatched,
-                    )
-                }
-            }
-        }
-        if (grouping.unclassified.isNotEmpty()) {
-            item(key = "local-media-other-heading") {
-                Text(
-                    if (grouping.series.isEmpty()) "Videos" else "Movies & Other Videos",
-                    modifier = Modifier.fillMaxWidth().padding(start = 18.dp, top = 16.dp, bottom = 4.dp),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                )
-            }
-            items(grouping.unclassified, key = { it.uri }) { entry ->
-                LocalMediaEntryCard(
-                    entry, matches, onPreviewClick, onSaveMatch, savedMatchKeys, onPlay,
-                    showMatchCandidates = showUnmatched,
-                )
-            }
+        item(key = "local-media-poster-browser") {
+            LocalMediaPosterBrowser(
+                grouping = grouping,
+                matches = matches,
+                onPlay = onPlay,
+            )
         }
     }
 }
@@ -522,3 +492,191 @@ private fun LocalMediaSortMenu(
         }
     }
 }
+
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun LocalMediaPosterBrowser(
+    grouping: LocalMediaGrouping,
+    matches: Map<String, List<MetaPreview>>,
+    onPlay: (LocalMediaEntry) -> Unit,
+) {
+    var selectedKey by rememberSaveable { mutableStateOf<String?>(null) }
+    val allPosters = buildList {
+        grouping.series.forEach { series ->
+            val firstHint = series.seasons.firstOrNull()?.episodes?.firstOrNull()?.hint
+            val matchKey = firstHint?.let { "${it.title.lowercase()}|${it.year ?: 0}|tv" }
+            val metadata = matchKey?.let { matches[it].orEmpty() }
+                ?.firstOrNull { it.type.equals("series", true) }
+                ?: matchKey?.let { matches[it].orEmpty().firstOrNull() }
+            add(
+                LocalMediaPosterItem(
+                    key = "series:${series.title.lowercase()}",
+                    title = series.title,
+                    type = "series",
+                    preview = metadata ?: MetaPreview(
+                        id = "local-series:${series.title.lowercase()}",
+                        type = "series",
+                        name = series.title,
+                    ),
+                    series = series,
+                    movie = null,
+                ),
+            )
+        }
+        grouping.unclassified.forEach { entry ->
+            val hint = entry.hint
+            val title = hint?.title?.takeIf { it.isNotBlank() } ?: entry.displayName
+            val matchKey = hint?.let { "${it.title.lowercase()}|${it.year ?: 0}|movie" }
+            val metadata = matchKey?.let { matches[it].orEmpty() }
+                ?.firstOrNull { it.type.equals("movie", true) }
+                ?: matchKey?.let { matches[it].orEmpty().firstOrNull() }
+            add(
+                LocalMediaPosterItem(
+                    key = "movie:${entry.uri}",
+                    title = title,
+                    type = "movie",
+                    preview = metadata ?: MetaPreview(
+                        id = "local-movie:${entry.uri}",
+                        type = "movie",
+                        name = title,
+                    ),
+                    series = null,
+                    movie = entry,
+                ),
+            )
+        }
+    }
+    val selected = allPosters.firstOrNull { it.key == selectedKey }
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        if (selected == null) {
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                allPosters.forEach { poster ->
+                    HomePosterCard(
+                        item = poster.preview,
+                        modifier = Modifier.width(132.dp),
+                        onClick = { selectedKey = poster.key },
+                    )
+                }
+            }
+        } else {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                TextButton(onClick = { selectedKey = null }) { Text("‹ Your Media") }
+                Text(
+                    selected.title,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Box(modifier = Modifier.fillMaxWidth().height(260.dp)) {
+                val artwork = selected.preview.banner ?: selected.preview.poster
+                if (!artwork.isNullOrBlank()) {
+                    AsyncImage(
+                        model = artwork,
+                        contentDescription = selected.title,
+                        modifier = Modifier.fillMaxWidth().height(260.dp),
+                        contentScale = ContentScale.Crop,
+                    )
+                } else {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth().height(260.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    ) {}
+                }
+                Column(
+                    modifier = Modifier.align(Alignment.BottomStart)
+                        .fillMaxWidth()
+                        .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.72f))
+                        .padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text(
+                        selected.title,
+                        style = MaterialTheme.typography.headlineMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.inverseOnSurface,
+                    )
+                    val metaLine = listOfNotNull(
+                        selected.preview.releaseInfo,
+                        selected.preview.status,
+                        selected.preview.imdbRating?.let { "IMDb $it" },
+                    ).joinToString(" · ")
+                    if (metaLine.isNotBlank()) {
+                        Text(metaLine, color = MaterialTheme.colorScheme.inverseOnSurface)
+                    }
+                }
+            }
+            selected.preview.description?.takeIf { it.isNotBlank() }?.let {
+                Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            if (selected.series != null) {
+                selected.series.seasons.forEach { season ->
+                    Text(
+                        "Season ${season.seasonNumber} · ${season.episodes.size} episodes",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    season.episodes.forEach { episode ->
+                        Surface(
+                            modifier = Modifier.fillMaxWidth().clickable { onPlay(episode) },
+                            shape = MaterialTheme.shapes.medium,
+                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                Icon(Icons.Rounded.Movie, contentDescription = null)
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        "S${episode.hint?.season?.toString()?.padStart(2, '0') ?: "01"}E${episode.hint?.episode?.toString()?.padStart(2, '0') ?: "??"}",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
+                                    Text(
+                                        episode.displayName,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                                Icon(Icons.Rounded.Movie, contentDescription = "Play")
+                            }
+                        }
+                    }
+                }
+            } else {
+                selected.movie?.let { movie ->
+                    TextButton(onClick = { onPlay(movie) }) {
+                        Icon(Icons.Rounded.Movie, contentDescription = null)
+                        Text("Play")
+                    }
+                }
+            }
+        }
+    }
+}
+
+private data class LocalMediaPosterItem(
+    val key: String,
+    val title: String,
+    val type: String,
+    val preview: MetaPreview,
+    val series: LocalMediaSeriesGroup?,
+    val movie: LocalMediaEntry?,
+)
