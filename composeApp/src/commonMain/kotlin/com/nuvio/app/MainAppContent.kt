@@ -1141,50 +1141,100 @@ internal fun MainAppContent(
             )
         }
 
+        suspend fun openMatchingLocalEpisode(
+            parentMetaId: String,
+            seriesTitle: String,
+            seasonNumber: Int?,
+            episodeNumber: Int?,
+        ): Boolean {
+            if (seasonNumber == null || episodeNumber == null) return false
+
+            val downloaded = completedDownloads.firstOrNull { item ->
+                item.parentMetaId == parentMetaId &&
+                    item.seasonNumber == seasonNumber &&
+                    item.episodeNumber == episodeNumber
+            }
+            if (downloaded != null) {
+                openDownloadedItem(downloaded)
+                return true
+            }
+
+            val scan = LocalMediaPlatform.scanSavedFolder() ?: return false
+            val normalizedTitle = seriesTitle.trim().lowercase()
+            val localEpisode = scan.entries.firstOrNull { entry ->
+                val hint = entry.hint
+                hint?.isEpisode == true &&
+                    hint.season == seasonNumber &&
+                    hint.episode == episodeNumber &&
+                    hint.title.trim().lowercase() == normalizedTitle
+            } ?: return false
+
+            openLocalMediaEntry(localEpisode)
+            return true
+        }
+
         val onPlay: ContentPlayAction =
             { type, videoId, parentMetaId, parentMetaType, title, logo, poster, background, seasonNumber, episodeNumber, episodeTitle, episodeThumbnail, pauseDescription, resumePositionMs ->
-                launchPlaybackWithDownloadPreference(
-                    type = type,
-                    videoId = videoId,
-                    parentMetaId = parentMetaId,
-                    parentMetaType = parentMetaType,
-                    title = title,
-                    logo = logo,
-                    poster = poster,
-                    background = background,
-                    seasonNumber = seasonNumber,
-                    episodeNumber = episodeNumber,
-                    episodeTitle = episodeTitle,
-                    episodeThumbnail = episodeThumbnail,
-                    pauseDescription = pauseDescription,
-                    resumePositionMs = resumePositionMs,
-                    resumeProgressFraction = null,
-                    manualSelection = false,
-                    startFromBeginning = false,
-                )
+                coroutineScope.launch {
+                    val localHandled = if (type == "series" && seasonNumber != null && episodeNumber != null) {
+                        openMatchingLocalEpisode(parentMetaId, title, seasonNumber, episodeNumber)
+                    } else {
+                        false
+                    }
+                    if (!localHandled) {
+                        launchPlaybackWithDownloadPreference(
+                            type = type,
+                            videoId = videoId,
+                            parentMetaId = parentMetaId,
+                            parentMetaType = parentMetaType,
+                            title = title,
+                            logo = logo,
+                            poster = poster,
+                            background = background,
+                            seasonNumber = seasonNumber,
+                            episodeNumber = episodeNumber,
+                            episodeTitle = episodeTitle,
+                            episodeThumbnail = episodeThumbnail,
+                            pauseDescription = pauseDescription,
+                            resumePositionMs = resumePositionMs,
+                            resumeProgressFraction = null,
+                            manualSelection = false,
+                            startFromBeginning = false,
+                        )
+                    }
+                }
             }
 
         val onPlayManually: ContentPlayAction =
             { type, videoId, parentMetaId, parentMetaType, title, logo, poster, background, seasonNumber, episodeNumber, episodeTitle, episodeThumbnail, pauseDescription, resumePositionMs ->
-                launchPlaybackWithDownloadPreference(
-                    type = type,
-                    videoId = videoId,
-                    parentMetaId = parentMetaId,
-                    parentMetaType = parentMetaType,
-                    title = title,
-                    logo = logo,
-                    poster = poster,
-                    background = background,
-                    seasonNumber = seasonNumber,
-                    episodeNumber = episodeNumber,
-                    episodeTitle = episodeTitle,
-                    episodeThumbnail = episodeThumbnail,
-                    pauseDescription = pauseDescription,
-                    resumePositionMs = resumePositionMs,
-                    resumeProgressFraction = null,
-                    manualSelection = true,
-                    startFromBeginning = false,
-                )
+                coroutineScope.launch {
+                    val localHandled = if (type == "series" && seasonNumber != null && episodeNumber != null) {
+                        openMatchingLocalEpisode(parentMetaId, title, seasonNumber, episodeNumber)
+                    } else {
+                        false
+                    }
+                    if (!localHandled) {
+                        launchPlaybackWithDownloadPreference(
+                            type = type,
+                            videoId = videoId,
+                            parentMetaId = parentMetaId,
+                            parentMetaType = parentMetaType,
+                            title = title,
+                            logo = logo,
+                            poster = poster,
+                            background = background,
+                            seasonNumber = seasonNumber,
+                            episodeNumber = episodeNumber,
+                            episodeTitle = episodeTitle,
+                            episodeThumbnail = episodeThumbnail,
+                            pauseDescription = pauseDescription,
+                            resumePositionMs = resumePositionMs,
+                            resumeProgressFraction = null,
+                            manualSelection = true,
+                            startFromBeginning = false,
+                        )
+                    }
+                }
             }
 
         LaunchedEffect(Unit) {
