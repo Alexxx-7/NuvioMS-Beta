@@ -717,6 +717,8 @@ internal fun StreamList(
     val hasAnyStreams = filteredGroups.any { it.streams.isNotEmpty() }
     val anyLoading = filteredGroups.any { it.isLoading }
     val torrentNotSupportedText = stringResource(Res.string.streams_torrent_not_supported)
+    val localLinkCopiedText = stringResource(Res.string.streams_link_copied)
+    val localClipboardManager = LocalClipboardManager.current
     val fetchingText = stringResource(Res.string.streams_fetching)
     val findingStreamsText = stringResource(Res.string.streams_finding_streams)
     val checkingMoreAddonsText = stringResource(Res.string.streams_checking_more_addons)
@@ -748,7 +750,7 @@ internal fun StreamList(
         verticalArrangement = Arrangement.spacedBy(0.dp),
     ) {
         item(key = "local_media_source") {
-            val localSubtitle = localMediaEntry?.displayName ?: "No matching local file"
+            val localSubtitle = localMediaEntry?.let { "${it.displayName} · ${it.uri}" } ?: "No matching local file"
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -778,6 +780,19 @@ internal fun StreamList(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                if (localMediaEntry != null) {
+                    Icon(
+                        imageVector = Icons.Rounded.ContentCopy,
+                        contentDescription = "Copy local source link",
+                        modifier = Modifier
+                            .size(18.dp)
+                            .clickable {
+                                localClipboardManager.setText(AnnotatedString(localMediaEntry.uri))
+                                NuvioToastController.show(localLinkCopiedText)
+                            },
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
                 Text(
