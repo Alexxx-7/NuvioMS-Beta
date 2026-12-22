@@ -59,6 +59,7 @@ internal fun PlayerScreenModalHosts(
     onAutoSyncCueSelected: (SubtitleSyncCue) -> Unit,
     onAutoSyncReload: () -> Unit,
     onSubtitleModalDismissed: () -> Unit,
+    onPickExternalSubtitle: () -> Unit = {},
     showVideoSettingsModal: Boolean,
     playerSettings: PlayerSettingsUiState,
     onVideoSettingsChanged: () -> Unit,
@@ -174,6 +175,7 @@ internal fun PlayerScreenModalHosts(
         onAutoSyncCueSelected = onAutoSyncCueSelected,
         onAutoSyncReload = onAutoSyncReload,
         onDismiss = onSubtitleModalDismissed,
+        onPickExternalSubtitle = onPickExternalSubtitle,
     )
 
     IosVideoSettingsModal(
