@@ -224,7 +224,7 @@ actual fun PlatformPlayerSurface(
                                 null
                             }
                             if (sourceUrl.startsWith("content://", ignoreCase = true) &&
-                                (descriptor == null || descriptor.statSize <= 0L)
+                                descriptor == null
                             ) {
                                 runCatching { descriptor?.close() }
                                 onError("The local file could not be opened by the alternate decoder. Check that the selected folder is still available.")
@@ -256,7 +256,7 @@ actual fun PlatformPlayerSurface(
                 playWhenReady = playWhenReady,
                 resizeMode = resizeMode,
                 videoOutput = playerSettings.androidLibmpvVideoOutput,
-                hardwareDecodingEnabled = if (forceLocalMpvFallback) false else playerSettings.androidLibmpvHardwareDecodingEnabled,
+                hardwareDecodingEnabled = playerSettings.androidLibmpvHardwareDecodingEnabled,
                 yuv420pEnabled = playerSettings.androidLibmpvYuv420pEnabled,
                 preferredSubtitleLanguage = playerSettings.preferredSubtitleLanguage,
                 startPositionMs = libmpvStartPositionMs,
@@ -833,7 +833,7 @@ private fun ExoPlayerSurface(
                 latestOnError.value(null)
                 return
             }
-            if (error.isDecoderFailure() && onDecoderFailure != null) {
+            if (onDecoderFailure != null) {
                 onDecoderFailure()
                 return
             }
