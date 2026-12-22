@@ -160,7 +160,12 @@ actual fun PlatformPlayerSurface(
         playbackMediaItemFromUrl(sourceUrl, sanitizePlaybackResponseHeaders(sourceResponseHeaders), normalizeStreamType(streamType))
             .localConfiguration?.mimeType == MimeTypes.APPLICATION_M3U8
     }
-    val requestedEngine = if (clearKeysNeedExoPlayer) {
+    // SAF document URIs from Android's folder picker are reliably handled by
+    // Media3's ContentDataSource. Keep local-library playback on ExoPlayer instead
+    // of routing it through libmpv, which can fail to resolve persisted content:// URIs.
+    val isLocalLibraryUri = sourceUrl.startsWith("content://", ignoreCase = true) ||
+        sourceUrl.startsWith("file://", ignoreCase = true)
+    val requestedEngine = if (clearKeysNeedExoPlayer || isLocalLibraryUri) {
         AndroidPlaybackEngine.ExoPlayer
     } else {
         playbackEngine ?: playerSettings.androidPlaybackEngine
