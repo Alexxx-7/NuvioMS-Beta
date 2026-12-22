@@ -31,9 +31,10 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.TextButton
 import com.nuvio.app.core.ui.NuvioDropdownChip
+import com.nuvio.app.core.ui.NuvioInputField
+import com.nuvio.app.core.ui.NuvioTokens
 import com.nuvio.app.core.ui.NuvioDropdownOption
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -47,6 +48,7 @@ import androidx.compose.ui.layout.ContentScale
 import coil3.compose.AsyncImage
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.nuvio.app.features.home.MetaPreview
@@ -202,13 +204,26 @@ internal fun LazyListScope.LocalMediaLibraryContent(
                 onError = onError,
             )
             if (searchExpanded) {
-                OutlinedTextField(
+                NuvioInputField(
                     value = searchQuery,
                     onValueChange = onSearchQueryChange,
+                    placeholder = "Search movies, series or episodes",
+                    textStyle = MaterialTheme.typography.bodyLarge,
+                    shape = RoundedCornerShape(NuvioTokens.Radius.xl),
                     modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    label = { Text("Search Your Media") },
-                    placeholder = { Text("Search movies, series or episodes") },
+                    trailingContent = if (searchQuery.isNotBlank()) {
+                        {
+                            IconButton(onClick = { onSearchQueryChange("") }) {
+                                Icon(
+                                    Icons.Rounded.Close,
+                                    contentDescription = "Clear search",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    } else {
+                        null
+                    },
                 )
             }
             if (!error.isNullOrBlank()) {
