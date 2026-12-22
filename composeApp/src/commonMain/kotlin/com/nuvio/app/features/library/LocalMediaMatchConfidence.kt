@@ -27,7 +27,7 @@ internal fun localMediaMatchConfidence(
 }
 
 
-private val parenthesizedReleaseYear = Regex("""\\s*[\\[(](19|20)\\d{2}[\\])]$""")
+private val parenthesizedReleaseYear = Regex("""\s*[\[(](19|20)\d{2}[\])]$""")
 
 internal fun normalizeLocalMediaMatchTitle(value: String): String =
     value.trim()
