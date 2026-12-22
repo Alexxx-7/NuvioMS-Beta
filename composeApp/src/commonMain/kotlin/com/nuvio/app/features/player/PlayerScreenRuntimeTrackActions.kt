@@ -137,9 +137,7 @@ internal fun PlayerScreenRuntime.restorePersistedTrackPreferenceIfNeeded(): Bool
         }
         PersistedSubtitleSelectionType.ADDON -> {
             if (!isUserExplicitSubtitleSelection) {
-                val fetchKey = addonSubtitleFetchKey.takeUnless {
-                    activeSourceUrl.startsWith("file:") && externalSubtitles.isNotEmpty()
-                }
+                val fetchKey = addonSubtitleFetchKey
                 if (fetchKey != null && autoFetchedAddonSubtitlesForKey != fetchKey) return false
 
                 val subtitle = findPersistedAddonSubtitle(addonSubtitles, preference)
