@@ -25,3 +25,10 @@ internal fun localMediaMatchConfidence(
         else -> LocalMediaMatchConfidence.YEAR_MISMATCH
     }
 }
+
+
+internal fun normalizeLocalMediaMatchTitle(value: String): String =
+    value.trim().lowercase().filter(Char::isLetterOrDigit)
+
+internal fun localMediaReleaseYear(releaseInfo: String?): Int? =
+    releaseInfo?.let { Regex("""(?<!\\d)(19\\d{2}|20\\d{2})(?!\\d)""").find(it)?.groupValues?.getOrNull(1)?.toIntOrNull() }
