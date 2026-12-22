@@ -170,9 +170,8 @@ actual fun PlatformPlayerSurface(
         playbackMediaItemFromUrl(sourceUrl, sanitizePlaybackResponseHeaders(sourceResponseHeaders), normalizeStreamType(streamType))
             .localConfiguration?.mimeType == MimeTypes.APPLICATION_M3U8
     }
-    // SAF document URIs from Android's folder picker are reliably handled by
-    // Media3's ContentDataSource. Keep local-library playback on ExoPlayer instead
-    // of routing it through libmpv, which can fail to resolve persisted content:// URIs.
+    // SAF document URIs start on Media3's ContentDataSource. If its video decoder
+    // fails, retry through libmpv using a held descriptor for the same document.
     val isLocalLibraryUri = sourceUrl.startsWith("content://", ignoreCase = true) ||
         sourceUrl.startsWith("file://", ignoreCase = true)
     val requestedEngine = when {
@@ -215,24 +214,24 @@ actual fun PlatformPlayerSurface(
                 {
                     if (!forceLocalMpvFallback) {
                         fallbackScope.launch {
-                        val descriptor = if (sourceUrl.startsWith("content://", ignoreCase = true)) {
-                            withContext(Dispatchers.IO) {
-                                runCatching {
-                                    context.contentResolver.openFileDescriptor(Uri.parse(sourceUrl), "r")
-                                }.getOrNull()
+                            val descriptor = if (sourceUrl.startsWith("content://", ignoreCase = true)) {
+                                withContext(Dispatchers.IO) {
+                                    runCatching {
+                                        context.contentResolver.openFileDescriptor(Uri.parse(sourceUrl), "r")
+                                    }.getOrNull()
+                                }
+                            } else {
+                                null
                             }
-                        } else {
-                            null
-                        }
-                        if (sourceUrl.startsWith("content://", ignoreCase = true) &&
-                            (descriptor == null || descriptor.statSize <= 0L)
-                        ) {
-                            runCatching { descriptor?.close() }
-                            onError("The local file could not be opened by the alternate decoder. Check that the selected folder is still available.")
-                            return@launch
-                        }
-                        localFallbackDescriptor.value = descriptor
-                        forceLocalMpvFallback = true
+                            if (sourceUrl.startsWith("content://", ignoreCase = true) &&
+                                (descriptor == null || descriptor.statSize <= 0L)
+                            ) {
+                                runCatching { descriptor?.close() }
+                                onError("The local file could not be opened by the alternate decoder. Check that the selected folder is still available.")
+                                return@launch
+                            }
+                            localFallbackDescriptor.value = descriptor
+                            forceLocalMpvFallback = true
                             Log.i(TAG, "Local decoder failed; retrying the same file with software libmpv.")
                         }
                     }
