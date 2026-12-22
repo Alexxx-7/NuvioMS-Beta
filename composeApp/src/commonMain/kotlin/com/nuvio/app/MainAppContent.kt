@@ -129,6 +129,7 @@ import com.nuvio.app.features.library.LocalMediaPlatform
 import com.nuvio.app.features.library.UnifiedPlayableSource
 import com.nuvio.app.features.library.buildUnifiedPlayableCatalog
 import com.nuvio.app.features.library.resolveUnifiedPlayableEpisode
+import com.nuvio.app.features.library.resolveUnifiedPlayableMovie
 import com.nuvio.app.features.library.LibraryMembershipLookup
 import com.nuvio.app.features.library.LocalLibraryMembershipLookup
 import com.nuvio.app.features.library.LibraryRepository
@@ -1144,6 +1145,28 @@ internal fun MainAppContent(
             )
         }
 
+        suspend fun openMatchingLocalMovie(movieTitle: String): Boolean {
+            val scan = LocalMediaPlatform.scanSavedFolder()
+            val playableCatalog = buildUnifiedPlayableCatalog(
+                localEntries = scan?.entries.orEmpty(),
+                downloads = completedDownloads,
+                resolveDownloadUri = DownloadsRepository::playableLocalFileUri,
+            )
+            val playable = resolveUnifiedPlayableMovie(playableCatalog, movieTitle) ?: return false
+            return when (playable.source) {
+                UnifiedPlayableSource.Download -> {
+                    val item = playable.downloadItem ?: return false
+                    openDownloadedItem(item)
+                    true
+                }
+                UnifiedPlayableSource.Local -> {
+                    val entry = playable.localEntry ?: return false
+                    openLocalMediaEntry(entry)
+                    true
+                }
+            }
+        }
+
         suspend fun openMatchingLocalEpisode(
             parentMetaId: String,
             seriesTitle: String,
@@ -1185,10 +1208,12 @@ internal fun MainAppContent(
         val onPlay: ContentPlayAction =
             { type, videoId, parentMetaId, parentMetaType, title, logo, poster, background, seasonNumber, episodeNumber, episodeTitle, episodeThumbnail, pauseDescription, resumePositionMs ->
                 coroutineScope.launch {
-                    val localHandled = if (type.lowercase() in setOf("series", "tv") && seasonNumber != null && episodeNumber != null) {
-                        openMatchingLocalEpisode(parentMetaId, title, seasonNumber, episodeNumber, videoId)
-                    } else {
-                        false
+                    val localHandled = when {
+                        type.lowercase() in setOf("series", "tv") && seasonNumber != null && episodeNumber != null ->
+                            openMatchingLocalEpisode(parentMetaId, title, seasonNumber, episodeNumber, videoId)
+                        type.equals("movie", ignoreCase = true) ->
+                            openMatchingLocalMovie(title)
+                        else -> false
                     }
                     if (!localHandled) {
                         launchPlaybackWithDownloadPreference(
