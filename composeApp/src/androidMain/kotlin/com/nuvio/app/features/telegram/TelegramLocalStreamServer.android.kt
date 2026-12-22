@@ -157,7 +157,7 @@ internal object TelegramLocalStreamServer {
 
     private fun respond(socket: Socket, code: Int, reason: String, extra: String = "") {
         val out = socket.getOutputStream()
-        out.write("HTTP/1.1 $code $reason\r\n$extraContent-Length: 0\r\nConnection: close\r\n\r\n".replace("$extraContent-Length", extra + "Content-Length").toByteArray(Charsets.US_ASCII))
+        out.write(("HTTP/1.1 $code $reason\r\n" + extra + "Content-Length: 0\r\nConnection: close\r\n\r\n").toByteArray(Charsets.US_ASCII))
         out.flush()
     }
 }
