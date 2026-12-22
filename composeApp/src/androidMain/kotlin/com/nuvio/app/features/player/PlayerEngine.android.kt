@@ -226,6 +226,8 @@ actual fun PlatformPlayerSurface(
                 onError = onError,
             )
         }
+    }
+}
 
 private enum class ResolvedAndroidPlaybackEngine {
     ExoPlayer,
