@@ -12,6 +12,7 @@ import android.util.TypedValue
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.os.Build
+import android.os.ParcelFileDescriptor
 import android.os.Handler
 import android.os.SystemClock
 import android.view.View
@@ -139,10 +140,20 @@ actual fun PlatformPlayerSurface(
     onControllerReady: (PlayerEngineController) -> Unit,
     onSnapshot: (PlayerPlaybackSnapshot) -> Unit,
     onError: (String?) -> Unit,
+    onDecoderFailure: (() -> Unit)? = null,
 ) {
     val playerSettings = remember {
         PlayerSettingsRepository.ensureLoaded()
         PlayerSettingsRepository.uiState.value
+    }
+    val context = LocalContext.current
+    val fallbackScope = rememberCoroutineScope()
+    val localFallbackDescriptor = remember(sourceUrl) {
+        mutableStateOf<ParcelFileDescriptor?>(null)
+    }
+    var forceLocalMpvFallback by remember(sourceUrl) { mutableStateOf(false) }
+    DisposableEffect(sourceUrl) {
+        onDispose { runCatching { localFallbackDescriptor.value?.close() } }
     }
     val playerSourceKey = listOf(
         sourceUrl,
@@ -165,13 +176,19 @@ actual fun PlatformPlayerSurface(
     // of routing it through libmpv, which can fail to resolve persisted content:// URIs.
     val isLocalLibraryUri = sourceUrl.startsWith("content://", ignoreCase = true) ||
         sourceUrl.startsWith("file://", ignoreCase = true)
-    val requestedEngine = if (clearKeysNeedExoPlayer || isLocalLibraryUri) {
-        AndroidPlaybackEngine.ExoPlayer
-    } else {
-        playbackEngine ?: playerSettings.androidPlaybackEngine
+    val requestedEngine = when {
+        clearKeysNeedExoPlayer -> AndroidPlaybackEngine.ExoPlayer
+        isLocalLibraryUri && !forceLocalMpvFallback -> AndroidPlaybackEngine.ExoPlayer
+        forceLocalMpvFallback -> AndroidPlaybackEngine.Libmpv
+        else -> playbackEngine ?: playerSettings.androidPlaybackEngine
     }
     val activeEngine by remember(playerSourceKey, requestedEngine) {
         mutableStateOf(requestedEngine.initialAndroidEngine())
+    }
+    val mpvSourceUrl = if (isLocalLibraryUri && activeEngine == ResolvedAndroidPlaybackEngine.Libmpv) {
+        localFallbackDescriptor.value?.let { "/proc/self/fd/${it.fd}" } ?: sourceUrl
+    } else {
+        sourceUrl
     }
 
     when (activeEngine) {
@@ -195,6 +212,31 @@ actual fun PlatformPlayerSurface(
             onControllerReady = onControllerReady,
             onSnapshot = onSnapshot,
             onError = onError,
+            onDecoderFailure = {
+                if (isLocalLibraryUri && !clearKeysNeedExoPlayer && !forceLocalMpvFallback) {
+                    fallbackScope.launch {
+                        val descriptor = if (sourceUrl.startsWith("content://", ignoreCase = true)) {
+                            withContext(Dispatchers.IO) {
+                                runCatching {
+                                    context.contentResolver.openFileDescriptor(Uri.parse(sourceUrl), "r")
+                                }.getOrNull()
+                            }
+                        } else {
+                            null
+                        }
+                        if (sourceUrl.startsWith("content://", ignoreCase = true) &&
+                            (descriptor == null || descriptor.statSize <= 0L)
+                        ) {
+                            runCatching { descriptor?.close() }
+                            onError("The local file could not be opened by the alternate decoder. Check that the selected folder is still available.")
+                            return@launch
+                        }
+                        localFallbackDescriptor.value = descriptor
+                        forceLocalMpvFallback = true
+                        Log.i(TAG, "Local decoder failed; retrying the same file with libmpv.")
+                    }
+                }
+            },
         )
         ResolvedAndroidPlaybackEngine.Libmpv -> {
             val libmpvStartPositionMs = initialPositionMs?.takeIf { it > 0L } ?: 0L
@@ -205,7 +247,7 @@ actual fun PlatformPlayerSurface(
                 }
             }
             LibmpvPlayerSurface(
-                sourceUrl = sourceUrl,
+                sourceUrl = mpvSourceUrl,
                 sourceAudioUrl = sourceAudioUrl,
                 sourceHeaders = sourceHeaders,
                 clearKeys = clearKeys,
@@ -788,6 +830,10 @@ private fun ExoPlayerSurface(
                 fallbackStartPositionMs = exoPlayer.currentPosition.coerceAtLeast(0L)
                 decoderPriorityOverride = DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER
                 latestOnError.value(null)
+                return
+            }
+            if (error.isDecoderFailure() && onDecoderFailure != null) {
+                onDecoderFailure()
                 return
             }
             latestOnError.value(runBlocking { error.toDisplayMessage() })
