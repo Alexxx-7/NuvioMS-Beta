@@ -200,7 +200,7 @@ actual fun PlatformPlayerSurface(
     }
     val requestedEngine = when {
         clearKeysNeedExoPlayer -> AndroidPlaybackEngine.ExoPlayer
-        isLocalLibraryUri -> AndroidPlaybackEngine.Libmpv
+        isLocalLibraryUri -> AndroidPlaybackEngine.ExoPlayer
         else -> playbackEngine ?: playerSettings.androidPlaybackEngine
     }
     val activeEngine by remember(playerSourceKey, requestedEngine) {
@@ -233,33 +233,7 @@ actual fun PlatformPlayerSurface(
             onControllerReady = onControllerReady,
             onSnapshot = onSnapshot,
             onError = onError,
-            onDecoderFailure = if (isLocalLibraryUri && !clearKeysNeedExoPlayer) {
-                {
-                    if (!forceLocalMpvFallback) {
-                        fallbackScope.launch {
-                            val descriptor = if (sourceUrl.startsWith("content://", ignoreCase = true)) {
-                                withContext(Dispatchers.IO) {
-                                    runCatching {
-                                        context.contentResolver.openFileDescriptor(Uri.parse(sourceUrl), "r")
-                                    }.getOrNull()
-                                }
-                            } else {
-                                null
-                            }
-                            if (sourceUrl.startsWith("content://", ignoreCase = true) &&
-                                descriptor == null
-                            ) {
-                                runCatching { descriptor?.close() }
-                                onError("The local file could not be opened by the alternate decoder. Check that the selected folder is still available.")
-                                return@launch
-                            }
-                            localFallbackDescriptor.value = descriptor
-                            forceLocalMpvFallback = true
-                            Log.i(TAG, "Local decoder failed; retrying the same file with software libmpv.")
-                        }
-                    }
-                }
-            } else null,
+            onDecoderFailure = null,
         )
         ResolvedAndroidPlaybackEngine.Libmpv -> {
             if (isSafDocumentUri && !localDescriptorReady) {
