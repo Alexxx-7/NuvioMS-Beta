@@ -60,6 +60,7 @@ internal object TelegramLocalStreamServer {
                     respond(client, 404, "Not Found")
                     return
                 }
+                val initialEntry: TelegramVideoEntry = requireNotNull(entry)
                 var rangeHeader: String? = null
                 while (true) {
                     val line = reader.readLine() ?: break
@@ -69,11 +70,11 @@ internal object TelegramLocalStreamServer {
 
                 // TDLib can publish the message before remote file metadata is ready.
                 // Wait briefly for UpdateFile rather than returning a premature 503 to ExoPlayer.
-                var currentEntry = entry
+                var currentEntry: TelegramVideoEntry = initialEntry
                 val metadataDeadline = System.currentTimeMillis() + 30_000L
                 while (currentEntry.totalBytes <= 0L && System.currentTimeMillis() < metadataDeadline) {
                     synchronized(lock) { lock.wait(500L) }
-                    currentEntry = TelegramTdlibPlatform.streamSnapshot(entry.fileId) ?: currentEntry
+                    currentEntry = TelegramTdlibPlatform.streamSnapshot(initialEntry.fileId) ?: currentEntry
                 }
                 val total = currentEntry.totalBytes
                 if (total <= 0L) {
@@ -93,7 +94,7 @@ internal object TelegramLocalStreamServer {
                 val partial = rangeHeader != null
                 val headers = buildString {
                     append(if (partial) "HTTP/1.1 206 Partial Content\r\n" else "HTTP/1.1 200 OK\r\n")
-                    append("Content-Type: ${contentType(entry.fileName)}\r\n")
+                    append("Content-Type: ${contentType(initialEntry.fileName)}\r\n")
                     append("Accept-Ranges: bytes\r\n")
                     append("Content-Length: ${end - start + 1L}\r\n")
                     if (partial) append("Content-Range: bytes $start-$end/$total\r\n")
@@ -104,12 +105,12 @@ internal object TelegramLocalStreamServer {
                 output.flush()
                 if (request[0] == "HEAD") return
 
-                val path = awaitPath(entry.fileId, start) ?: return
+                val path = awaitPath(initialEntry.fileId, start) ?: return
                 RandomAccessFile(path, "r").use { file ->
                     var cursor = start
                     val buffer = ByteArray(64 * 1024)
                     while (cursor <= end && !client.isClosed) {
-                        val current = TelegramTdlibPlatform.streamSnapshot(entry.fileId) ?: break
+                        val current = TelegramTdlibPlatform.streamSnapshot(initialEntry.fileId) ?: break
                         val currentPath = current.localPath ?: break
                         val available = availableBytes(current)
                         if (cursor < available && currentPath == path) {
@@ -120,7 +121,7 @@ internal object TelegramLocalStreamServer {
                             output.write(buffer, 0, read)
                             output.flush()
                             cursor += read
-                        } else if (TelegramTdlibPlatform.downloads.value[entry.fileId] == TelegramDownloadState.COMPLETE) {
+                        } else if (TelegramTdlibPlatform.downloads.value[initialEntry.fileId] == TelegramDownloadState.COMPLETE) {
                             break
                         } else {
                             synchronized(lock) { lock.wait(1_000L) }
