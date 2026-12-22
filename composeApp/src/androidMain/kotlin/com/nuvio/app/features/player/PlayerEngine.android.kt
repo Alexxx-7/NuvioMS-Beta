@@ -146,14 +146,6 @@ actual fun PlatformPlayerSurface(
         PlayerSettingsRepository.uiState.value
     }
     val context = LocalContext.current
-    val fallbackScope = rememberCoroutineScope()
-    val localFallbackDescriptor = remember(sourceUrl) {
-        mutableStateOf<ParcelFileDescriptor?>(null)
-    }
-    var forceLocalMpvFallback by remember(sourceUrl) { mutableStateOf(false) }
-    DisposableEffect(sourceUrl) {
-        onDispose { runCatching { localFallbackDescriptor.value?.close() } }
-    }
     val playerSourceKey = listOf(
         sourceUrl,
         sourceAudioUrl.orEmpty(),
@@ -170,34 +162,9 @@ actual fun PlatformPlayerSurface(
         playbackMediaItemFromUrl(sourceUrl, sanitizePlaybackResponseHeaders(sourceResponseHeaders), normalizeStreamType(streamType))
             .localConfiguration?.mimeType == MimeTypes.APPLICATION_M3U8
     }
-    // Treat local library files as ordinary local playback, not as network streams.
-    // SAF content URIs are opened once and passed to libmpv through a held file descriptor;
-    // file:// URIs are passed as filesystem paths by NuvioLibmpvView.toMpvSource().
+    // Local library files use Media3's native content:// and file:// data sources.
     val isLocalLibraryUri = sourceUrl.startsWith("content://", ignoreCase = true) ||
         sourceUrl.startsWith("file://", ignoreCase = true)
-    val isSafDocumentUri = sourceUrl.startsWith("content://", ignoreCase = true)
-    var localDescriptorReady by remember(sourceUrl) { mutableStateOf(!isSafDocumentUri) }
-    var localDescriptorError by remember(sourceUrl) { mutableStateOf<String?>(null) }
-
-    LaunchedEffect(sourceUrl, isSafDocumentUri) {
-        if (!isSafDocumentUri) return@LaunchedEffect
-        localDescriptorReady = false
-        localDescriptorError = null
-        val descriptor = withContext(Dispatchers.IO) {
-            runCatching {
-                context.contentResolver.openFileDescriptor(Uri.parse(sourceUrl), "r")
-            }.getOrNull()
-        }
-        if (descriptor == null) {
-            localDescriptorError = "Can't open this local file. Check that the selected folder is still available."
-            localDescriptorReady = true
-            onError(localDescriptorError)
-        } else {
-            localFallbackDescriptor.value = descriptor
-            localDescriptorReady = true
-            Log.i(TAG, "Opened local SAF file descriptor for direct libmpv playback.")
-        }
-    }
     val requestedEngine = when {
         clearKeysNeedExoPlayer -> AndroidPlaybackEngine.ExoPlayer
         isLocalLibraryUri -> AndroidPlaybackEngine.ExoPlayer
@@ -206,11 +173,7 @@ actual fun PlatformPlayerSurface(
     val activeEngine by remember(playerSourceKey, requestedEngine) {
         mutableStateOf(requestedEngine.initialAndroidEngine())
     }
-    val mpvSourceUrl = if (isSafDocumentUri) {
-        localFallbackDescriptor.value?.let { "fd://${it.fd}" } ?: sourceUrl
-    } else {
-        sourceUrl
-    }
+
 
     when (activeEngine) {
         ResolvedAndroidPlaybackEngine.ExoPlayer -> ExoPlayerSurface(
@@ -236,24 +199,15 @@ actual fun PlatformPlayerSurface(
             onDecoderFailure = null,
         )
         ResolvedAndroidPlaybackEngine.Libmpv -> {
-            if (isSafDocumentUri && !localDescriptorReady) {
-                Box(modifier = modifier.fillMaxSize()) {
-                    androidx.compose.material3.Text("Opening local file…")
+            val libmpvStartPositionMs = initialPositionMs?.takeIf { it > 0L } ?: 0L
+            val libmpvStartFraction = initialProgressFraction.resumeStartFraction(libmpvStartPositionMs)
+            LaunchedEffect(initialPositionRequestKey) {
+                initialPositionRequestKey?.let { key ->
+                    onInitialPositionHandled(key, libmpvStartPositionMs > 0L || libmpvStartFraction != null)
                 }
-            } else if (localDescriptorError != null) {
-                Box(modifier = modifier.fillMaxSize()) {
-                    androidx.compose.material3.Text(localDescriptorError!!)
-                }
-            } else {
-                val libmpvStartPositionMs = initialPositionMs?.takeIf { it > 0L } ?: 0L
-                val libmpvStartFraction = initialProgressFraction.resumeStartFraction(libmpvStartPositionMs)
-                LaunchedEffect(initialPositionRequestKey) {
-                    initialPositionRequestKey?.let { key ->
-                        onInitialPositionHandled(key, libmpvStartPositionMs > 0L || libmpvStartFraction != null)
-                    }
-                }
-                LibmpvPlayerSurface(
-                sourceUrl = mpvSourceUrl,
+            }
+            LibmpvPlayerSurface(
+                sourceUrl = sourceUrl,
                 sourceAudioUrl = sourceAudioUrl,
                 sourceHeaders = sourceHeaders,
                 clearKeys = clearKeys,
@@ -270,11 +224,8 @@ actual fun PlatformPlayerSurface(
                 onControllerReady = onControllerReady,
                 onSnapshot = onSnapshot,
                 onError = onError,
-                )
-            }
+            )
         }
-    }
-}
 
 private enum class ResolvedAndroidPlaybackEngine {
     ExoPlayer,
