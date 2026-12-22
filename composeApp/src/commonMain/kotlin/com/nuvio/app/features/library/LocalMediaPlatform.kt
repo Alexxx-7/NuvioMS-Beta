@@ -24,6 +24,8 @@ internal expect object LocalMediaPlatform {
 
 @Composable
 internal expect fun LocalMediaFolderPicker(
+    pickerRequested: Boolean,
+    onPickerRequestHandled: () -> Unit,
     onScanResult: (LocalMediaScanResult) -> Unit,
     onError: (String) -> Unit,
 )
