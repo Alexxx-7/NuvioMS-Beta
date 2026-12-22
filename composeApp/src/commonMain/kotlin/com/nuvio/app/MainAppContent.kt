@@ -1526,7 +1526,13 @@ internal fun MainAppContent(
                                     )
                                 },
                                 onLibrarySectionViewAllClick = onLibrarySectionViewAllClick,
-                                onLocalMediaPlay = { entry -> openLocalMediaEntry(entry) },
+                                onLocalMediaPlay = { entry ->
+                                    val downloaded = entry.downloadId?.let { id ->
+                                        completedDownloads.firstOrNull { it.id == id }
+                                    }
+                                    if (downloaded != null) openDownloadedItem(downloaded)
+                                    else openLocalMediaEntry(entry)
+                                },
                                 onCloudFilePlay = { item, file ->
                                     coroutineScope.launch {
                                         val resumeItem = WatchProgressRepository
