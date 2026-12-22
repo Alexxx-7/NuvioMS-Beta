@@ -5,14 +5,9 @@ on:
     branches:
       - arc-plus-development
   workflow_dispatch:
-  workflow_run:
-    workflows: ["Build Telegram TDLib Android Runtime"]
-    types: [completed]
-    branches: [arc-plus-development]
 
 permissions:
   contents: read
-  actions: read
 
 concurrency:
   group: arc-plus-beta-${{ github.ref }}
@@ -26,35 +21,6 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v6
-
-      - name: Download and stage Telegram TDLib runtime
-        if: github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success'
-        uses: actions/download-artifact@v4
-        with:
-          name: nuvioms-telegram-tdlib-arm64
-          run-id: ${{ github.event.workflow_run.id }}
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          path: ${{ runner.temp }}/tdlib-artifact
-
-      - name: Install Telegram runtime into Android source set
-        if: github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success'
-        shell: bash
-        run: |
-          set -euo pipefail
-          archive="$(find "${RUNNER_TEMP}/tdlib-artifact" -name tdlib.zip -print -quit)"
-          test -n "$archive"
-          mkdir -p "${RUNNER_TEMP}/tdlib-unpacked"
-          unzip -q "$archive" -d "${RUNNER_TEMP}/tdlib-unpacked"
-          java_dir="$(find "${RUNNER_TEMP}/tdlib-unpacked" -type f -path '*/org/drinkless/tdlib/Client.java' -print -quit | xargs -r dirname)"
-          test -n "$java_dir"
-          mkdir -p composeApp/src/androidMain/java/org/drinkless/tdlib
-          cp "$java_dir"/*.java composeApp/src/androidMain/java/org/drinkless/tdlib/
-          native_dir="composeApp/src/androidMain/jniLibs/arm64-v8a"
-          mkdir -p "$native_dir"
-          find "${RUNNER_TEMP}/tdlib-unpacked" -type f -name '*.so' -exec cp {} "$native_dir/" \;
-          test -s "$native_dir/libtdjni.so"
-          echo "Staged TDLib Java binding and native libraries:"
-          find composeApp/src/androidMain/java/org/drinkless/tdlib "$native_dir" -maxdepth 1 -type f -printf '%f %s bytes\n' | sort
 
       - name: Set up Java
         uses: actions/setup-java@v5
