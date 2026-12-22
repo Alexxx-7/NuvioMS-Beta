@@ -63,8 +63,16 @@ class UnifiedPlayableMediaTest {
 
     @Test
     fun movieMatchesFilenameYearSuffix() {
-        val movie = candidate("local:movie", UnifiedPlayableSource.Local, title = "Carrie (2025)", season = 0, episode = 0).copy(
+        val movie = UnifiedPlayableMedia(
+            stableId = "local:movie",
+            source = UnifiedPlayableSource.Local,
+            uri = "content://media/local:movie",
+            title = "Carrie (2025)",
             seriesTitle = null,
+            seasonNumber = null,
+            episodeNumber = null,
+            parentMetaId = null,
+            videoId = null,
         )
         val result = resolveUnifiedPlayableMovie(listOf(movie), "Carrie")
         assertEquals("local:movie", result?.stableId)
