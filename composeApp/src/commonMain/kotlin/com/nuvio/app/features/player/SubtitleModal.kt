@@ -32,7 +32,6 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import com.nuvio.app.features.autosync.AutoSyncStatusIndicator
 import com.nuvio.app.features.autosync.AutoSyncedChip
 import androidx.compose.runtime.Composable
@@ -49,6 +48,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.nuvio.app.core.ui.nuvio
+import com.nuvio.app.core.ui.NuvioActionLabel
 import com.nuvio.app.core.ui.withDuplicateSafeLazyKeys
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.addon_title
@@ -192,9 +192,10 @@ fun SubtitleModal(
                         color = Color.White,
                         style = MaterialTheme.typography.headlineMedium,
                     )
-                    TextButton(onClick = onPickExternalSubtitle) {
-                        Text("Add external subtitle")
-                    }
+                    NuvioActionLabel(
+                        text = "Add external subtitle",
+                        onClick = onPickExternalSubtitle,
+                    )
                 }
 
                 Row(
