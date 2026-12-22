@@ -52,6 +52,7 @@ internal fun LazyListScope.LocalMediaLibraryContent(
     showUnmatched: Boolean = false,
     onToggleSearch: () -> Unit = {},
     onToggleUnmatched: () -> Unit = {},
+    onDownloadsClick: (() -> Unit)? = null,
     searchQuery: String = "",
     onSearchQueryChange: (String) -> Unit = {},
     mediaFilter: String = "All",
@@ -95,6 +96,15 @@ internal fun LazyListScope.LocalMediaLibraryContent(
                             tint = if (showUnmatched) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
+                }
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                TextButton(onClick = {}) { Text("Local") }
+                if (onDownloadsClick != null) {
+                    TextButton(onClick = onDownloadsClick) { Text("Downloads") }
                 }
             }
             LocalMediaFolderPicker(onScanResult = onScanResult, onError = onError)
@@ -198,6 +208,7 @@ internal fun LazyListScope.LocalMediaLibraryContent(
                         onSaveMatch = onSaveMatch,
                         savedMatchKeys = savedMatchKeys,
                         onPlay = onPlay,
+                        showMatchCandidates = showMatchCandidates,
                     )
                 }
             }
@@ -212,7 +223,10 @@ internal fun LazyListScope.LocalMediaLibraryContent(
                 )
             }
             items(grouping.unclassified, key = { it.uri }) { entry ->
-                LocalMediaEntryCard(entry, matches, onPreviewClick, onSaveMatch, savedMatchKeys, onPlay)
+                LocalMediaEntryCard(
+                    entry, matches, onPreviewClick, onSaveMatch, savedMatchKeys, onPlay,
+                    showMatchCandidates = showUnmatched,
+                )
             }
         }
     }
@@ -227,6 +241,7 @@ private fun LocalMediaSeasonSection(
     onSaveMatch: ((MetaPreview) -> Unit)?,
     savedMatchKeys: Set<String>,
     onPlay: (LocalMediaEntry) -> Unit,
+    showMatchCandidates: Boolean,
 ) {
     val expanded = rememberSaveable(seriesTitle, season.seasonNumber) { mutableStateOf(true) }
 
