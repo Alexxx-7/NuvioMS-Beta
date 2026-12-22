@@ -494,6 +494,7 @@ fun LibraryScreen(
                     showUnmatched = showLocalMediaUnmatched,
                     onToggleSearch = { localMediaSearchExpanded = !localMediaSearchExpanded },
                     onToggleUnmatched = { showLocalMediaUnmatched = !showLocalMediaUnmatched },
+                    onDownloadsClick = onDownloadsClick,
                     searchQuery = localMediaSearchQuery,
                     onSearchQueryChange = { localMediaSearchQuery = it },
                     mediaFilter = localMediaFilter,
