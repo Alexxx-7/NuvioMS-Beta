@@ -159,6 +159,7 @@ fun SettingsScreen(
     onTestUpdateBannerClick: (() -> Unit)? = null,
     onCollectionsClick: () -> Unit = {},
     onWatchPartyClick: () -> Unit = {},
+    onTelegramPlayVideo: (sourceUrl: String, title: String, metaId: String, metaType: String, poster: String?) -> Unit = { _, _, _, _, _ -> },
 ) {
     BoxWithConstraints(
         modifier = modifier.fillMaxSize(),
@@ -801,7 +802,7 @@ private fun MobileSettingsScreen(
                     onUsenetClick = { onPageChange(SettingsPage.Usenet) },
                     onTelegramClick = { onPageChange(SettingsPage.Telegram) },
                 )
-                SettingsPage.Telegram -> item { TelegramSettingsScreen() }
+                SettingsPage.Telegram -> item { TelegramSettingsScreen(onPlayVideo = onTelegramPlayVideo) }
                 SettingsPage.TmdbEnrichment -> tmdbSettingsContent(
                     isTablet = false,
                     settings = tmdbSettings,
