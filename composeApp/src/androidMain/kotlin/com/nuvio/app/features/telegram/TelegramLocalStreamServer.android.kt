@@ -67,9 +67,17 @@ internal object TelegramLocalStreamServer {
                     if (line.startsWith("Range:", ignoreCase = true)) rangeHeader = line.substringAfter(':').trim()
                 }
 
-                val total = entry.totalBytes
+                // TDLib can publish the message before remote file metadata is ready.
+                // Wait briefly for UpdateFile rather than returning a premature 503 to ExoPlayer.
+                var currentEntry = entry
+                val metadataDeadline = System.currentTimeMillis() + 30_000L
+                while (currentEntry.totalBytes <= 0L && System.currentTimeMillis() < metadataDeadline) {
+                    synchronized(lock) { lock.wait(500L) }
+                    currentEntry = TelegramTdlibPlatform.streamSnapshot(fileId) ?: break
+                }
+                val total = currentEntry.totalBytes
                 if (total <= 0L) {
-                    respond(client, 503, "Service Unavailable", "Retry-After: 2\r\n")
+                    respond(client, 503, "Service Unavailable", "Retry-After: 2\\r\\n")
                     return
                 }
                 val requested = rangeHeader?.removePrefix("bytes=")
