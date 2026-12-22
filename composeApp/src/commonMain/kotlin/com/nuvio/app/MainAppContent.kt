@@ -915,10 +915,8 @@ internal fun MainAppContent(
                 parentMetaType = if (isEpisode) "series" else "movie",
                 sourceFilename = entry.displayName,
             )
-            if (playerSettingsUiState.externalPlayerEnabled) {
-                coroutineScope.launch { openExternalPlayback(playerLaunch) }
-                return
-            }
+            // Local files must stay inside Nuvio's own player. The global external-player
+            // preference is intended for addon streams and must not eject local-library playback.
             val launchId = PlayerLaunchStore.put(playerLaunch)
             navController.navigate(PlayerRoute(launchId = launchId, title = playerLaunch.title))
         }
