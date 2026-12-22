@@ -527,7 +527,7 @@ private fun LocalMediaPosterBrowser(
     onPlay: (LocalMediaEntry) -> Unit,
 ) {
     var selectedKey by rememberSaveable { mutableStateOf<String?>(null) }
-    val allPosters = buildList {
+    val allPosters = remember(grouping, matches) { buildList {
         grouping.series.forEach { series ->
             val firstHint = series.seasons.firstOrNull()?.episodes?.firstOrNull()?.hint
             val matchKey = firstHint?.let { "${it.title.lowercase()}|${it.year ?: 0}|tv" }
@@ -571,7 +571,7 @@ private fun LocalMediaPosterBrowser(
                 ),
             )
         }
-    }
+    } }
     val selected = allPosters.firstOrNull { it.key == selectedKey }
     Column(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
