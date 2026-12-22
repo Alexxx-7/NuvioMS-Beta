@@ -27,6 +27,9 @@ import com.nuvio.app.features.debrid.DirectDebridPlayableResult
 import com.nuvio.app.features.debrid.DirectDebridPlaybackResolver
 import com.nuvio.app.features.debrid.toastMessage
 import com.nuvio.app.features.details.MetaDetailsRepository
+import com.nuvio.app.features.library.LocalMediaEntry
+import com.nuvio.app.features.library.LocalMediaPlatform
+import com.nuvio.app.features.library.normalizePlayableSeriesTitle
 import com.nuvio.app.features.p2p.P2pConsentDialog
 import com.nuvio.app.features.p2p.P2pSettingsRepository
 import com.nuvio.app.features.player.PlayerLaunch
@@ -94,6 +97,23 @@ internal fun StreamDestination(
         return
     }
     val pauseDescription = launch.pauseDescription
+    var localMediaEntry by remember(route.launchId) { mutableStateOf<LocalMediaEntry?>(null) }
+    LaunchedEffect(route.launchId, launch.title, launch.seasonNumber, launch.episodeNumber) {
+        localMediaEntry = null
+        val targetTitle = normalizePlayableSeriesTitle(launch.title)
+        if (targetTitle.isBlank()) return@LaunchedEffect
+        val entries = LocalMediaPlatform.scanSavedFolder()?.entries.orEmpty()
+        localMediaEntry = entries.firstOrNull { entry ->
+            val hint = entry.hint ?: return@firstOrNull false
+            val titleMatches = normalizePlayableSeriesTitle(hint.title) == targetTitle
+            if (launch.seasonNumber != null && launch.episodeNumber != null) {
+                hint.isEpisode && titleMatches &&
+                    hint.season == launch.seasonNumber && hint.episode == launch.episodeNumber
+            } else {
+                !hint.isEpisode && titleMatches
+            }
+        }
+    }
     val streamRouteScope = rememberCoroutineScope()
     var autoPlayNavigationStarted by remember(route.launchId) { mutableStateOf(false) }
     var resolvingDebridStream by rememberSaveable(route.launchId) { mutableStateOf(false) }
@@ -1010,6 +1030,40 @@ internal fun StreamDestination(
                 resumeProgressFraction = launch.resumeProgressFraction,
                 manualSelection = launch.manualSelection,
                 startFromBeginning = launch.startFromBeginning,
+                localMediaEntry = localMediaEntry,
+                onLocalMediaSelected = {
+                    val entry = localMediaEntry ?: return@StreamsScreen
+                    val localPlayerLaunch = PlayerLaunch(
+                        profileId = launch.profileId,
+                        title = launch.title,
+                        sourceUrl = entry.uri,
+                        externalSubtitles = LocalMediaPlatform.findSiblingSubtitles(entry.uri, entry.displayName),
+                        logo = launch.logo,
+                        poster = launch.poster,
+                        background = launch.background,
+                        seasonNumber = launch.seasonNumber,
+                        episodeNumber = launch.episodeNumber,
+                        episodeTitle = launch.episodeTitle,
+                        episodeThumbnail = launch.episodeThumbnail,
+                        streamTitle = entry.displayName,
+                        streamSubtitle = "Local file",
+                        pauseDescription = pauseDescription,
+                        providerName = "Local",
+                        contentType = launch.type,
+                        videoId = effectiveVideoId,
+                        parentMetaId = launch.parentMetaId ?: effectiveVideoId,
+                        parentMetaType = launch.parentMetaType ?: launch.type,
+                        initialPositionMs = if (launch.startFromBeginning) 0L else launch.resumePositionMs ?: 0L,
+                        initialProgressFraction = launch.resumeProgressFraction.takeUnless { launch.startFromBeginning },
+                        sourceFilename = entry.displayName,
+                    )
+                    StreamsRepository.cancelLoading()
+                    autoPlayNavigationStarted = true
+                    val localLaunchId = PlayerLaunchStore.put(localPlayerLaunch)
+                    navController.navigate(PlayerRoute(launchId = localLaunchId, title = localPlayerLaunch.title)) {
+                        popUpTo<StreamRoute> { inclusive = true }
+                    }
+                },
                 onStreamSelected = { stream, resolvedResumePositionMs, resolvedResumeProgressFraction ->
                     openSelectedStream(
                         stream = stream,
