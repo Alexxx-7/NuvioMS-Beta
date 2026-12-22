@@ -670,6 +670,9 @@ private fun PlayerScreenRuntime.RenderPlayerModals(displayedPositionMs: Long) {
             controlsVisible = true
         },
     )
+    val requestExternalSubtitle = PlayerExternalSubtitlePicker { subtitle ->
+        externalSubtitles = (externalSubtitles.filterNot { it.url == subtitle.url } + subtitle)
+    }
     PlayerScreenModalHosts(
         pendingP2pSwitch = pendingP2pSwitch,
         onPendingP2pSwitchChanged = { pendingP2pSwitch = it },
