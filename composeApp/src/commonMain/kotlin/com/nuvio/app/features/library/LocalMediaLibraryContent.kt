@@ -82,19 +82,28 @@ internal fun LazyListScope.LocalMediaLibraryContent(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
+            Text(
+                "Your Media",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+            )
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text("Your Media", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                    Text(
-                        result?.let { "${it.entries.size} videos · ${it.folderName}" } ?: "Choose a folder on your device or SD card",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+                NuvioDropdownChip(
+                    title = "Media type",
+                    label = mediaFilter,
+                    selectedKey = mediaFilter,
+                    options = listOf(
+                        NuvioDropdownOption(key = "All", label = "All"),
+                        NuvioDropdownOption(key = "Movies", label = "Movies"),
+                        NuvioDropdownOption(key = "Series", label = "Series"),
+                    ),
+                    enabled = true,
+                    onSelected = { option -> onMediaFilterChange(option.key) },
+                )
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box {
                         IconButton(onClick = { menuExpanded = true }) {
@@ -104,36 +113,63 @@ internal fun LazyListScope.LocalMediaLibraryContent(
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                        DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
-                            DropdownMenuItem(
-                                text = { Text("Choose folder") },
-                                onClick = {
-                                    menuExpanded = false
-                                    pickerRequested = true
-                                },
-                            )
-                            DropdownMenuItem(
-                                text = { Text("Rescan folder") },
-                                onClick = {
-                                    menuExpanded = false
-                                    onRefresh()
-                                },
-                            )
-                            DropdownMenuItem(
-                                text = { Text("Sort: ${sortOption.label}") },
-                                onClick = { menuExpanded = false },
-                                trailingIcon = {
-                                    Icon(Icons.Rounded.FilterList, contentDescription = null)
-                                },
-                            )
-                            LocalMediaSortOption.values().forEach { option ->
-                                DropdownMenuItem(
-                                    text = { Text(option.label) },
-                                    onClick = {
-                                        onSortOptionChange(option)
-                                        menuExpanded = false
-                                    },
-                                )
+                        DropdownMenu(
+                            expanded = menuExpanded,
+                            onDismissRequest = { menuExpanded = false },
+                        ) {
+                            Surface(
+                                shape = MaterialTheme.shapes.large,
+                                color = MaterialTheme.colorScheme.surfaceContainer,
+                                tonalElevation = 5.dp,
+                            ) {
+                                Column(modifier = Modifier.width(224.dp).padding(vertical = 6.dp)) {
+                                    Text(
+                                        "YOUR MEDIA",
+                                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("Choose folder") },
+                                        leadingIcon = { Icon(Icons.Rounded.Movie, contentDescription = null) },
+                                        onClick = {
+                                            menuExpanded = false
+                                            pickerRequested = true
+                                        },
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("Rescan folder") },
+                                        leadingIcon = { Icon(Icons.Rounded.Refresh, contentDescription = null) },
+                                        onClick = {
+                                            menuExpanded = false
+                                            onRefresh()
+                                        },
+                                    )
+                                    androidx.compose.material3.HorizontalDivider(
+                                        modifier = Modifier.padding(vertical = 5.dp),
+                                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("Sort by  ·  ${sortOption.label}") },
+                                        leadingIcon = { Icon(Icons.Rounded.FilterList, contentDescription = null) },
+                                        onClick = { menuExpanded = false },
+                                    )
+                                    LocalMediaSortOption.values().forEach { option ->
+                                        DropdownMenuItem(
+                                            text = { Text(option.label) },
+                                            onClick = {
+                                                onSortOptionChange(option)
+                                                menuExpanded = false
+                                            },
+                                            trailingIcon = {
+                                                if (option == sortOption) {
+                                                    Icon(Icons.Rounded.Check, contentDescription = "Selected")
+                                                }
+                                            },
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
@@ -175,18 +211,6 @@ internal fun LazyListScope.LocalMediaLibraryContent(
                     placeholder = { Text("Search movies, series or episodes") },
                 )
             }
-            NuvioDropdownChip(
-                title = "Media type",
-                label = mediaFilter,
-                selectedKey = mediaFilter,
-                options = listOf(
-                    NuvioDropdownOption(key = "All", label = "All"),
-                    NuvioDropdownOption(key = "Movies", label = "Movies"),
-                    NuvioDropdownOption(key = "Series", label = "Series"),
-                ),
-                enabled = true,
-                onSelected = { option -> onMediaFilterChange(option.key) },
-            )
             if (!error.isNullOrBlank()) {
                 Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
             }
