@@ -38,6 +38,17 @@ object TelegramTdlibPlatform {
     private val mutableState = MutableStateFlow(TelegramAuthSnapshot())
     val state: StateFlow<TelegramAuthSnapshot> = mutableState.asStateFlow()
 
+    private val mutableChats = MutableStateFlow<List<TelegramChatSummary>>(emptyList())
+    val chats: StateFlow<List<TelegramChatSummary>> = mutableChats.asStateFlow()
+
+    private val mutableVideos = MutableStateFlow<List<TelegramVideoEntry>>(emptyList())
+    val videos: StateFlow<List<TelegramVideoEntry>> = mutableVideos.asStateFlow()
+
+    private val mutableDownloads = MutableStateFlow<Map<Int, TelegramDownloadState>>(emptyMap())
+    val downloads: StateFlow<Map<Int, TelegramDownloadState>> = mutableDownloads.asStateFlow()
+
+    private var indexedChatId: Long? = null
+
     fun initialize(context: Context) {
         appContext = context.applicationContext
     }
@@ -59,8 +70,11 @@ object TelegramTdlibPlatform {
 
         client = Client.create(
             { update ->
-                if (update is TdApi.UpdateAuthorizationState) {
-                    handleAuthorizationState(update.authorizationState)
+                when (update) {
+                    is TdApi.UpdateAuthorizationState -> handleAuthorizationState(update.authorizationState)
+                    is TdApi.UpdateNewChat -> upsertChat(update.chat)
+                    is TdApi.UpdateNewMessage -> addVideoIfSupported(update.message)
+                    is TdApi.UpdateFile -> updateDownload(update.file)
                 }
             },
             null,
@@ -92,6 +106,98 @@ object TelegramTdlibPlatform {
         require(code.isNotBlank()) { "Enter the email verification code" }
         // The TDLib email-code flow requires an EmailAddressAuthenticationCode object.
         send(TdApi.CheckAuthenticationEmailCode(TdApi.EmailAddressAuthenticationCode(code.trim())))
+    }
+
+    /** Loads the user's main Telegram chat list without downloading media. */
+    fun loadChats(limit: Int = 200) {
+        require(limit in 1..1000) { "Chat limit must be between 1 and 1000" }
+        send(TdApi.GetChats(null, limit)) { result ->
+            if (result is TdApi.Chats) {
+                result.chatIds.forEach { chatId -> send(TdApi.GetChat(chatId)) { chatResult ->
+                    if (chatResult is TdApi.Chat) upsertChat(chatResult)
+                } }
+            }
+        }
+    }
+
+    /** Indexes recent message metadata only; video bytes remain remote until requested. */
+    fun indexChat(chatId: Long, limit: Int = 100) {
+        require(limit in 1..100) { "Message limit must be between 1 and 100" }
+        indexedChatId = chatId
+        mutableVideos.value = emptyList()
+        send(TdApi.GetChatHistory(chatId, 0L, 0, limit, false)) { result ->
+            if (result is TdApi.Messages && indexedChatId == chatId) {
+                result.messages.reversed().forEach(::addVideoIfSupported)
+            }
+        }
+    }
+
+    /** Starts an explicit user-requested download; it never deletes the source Telegram message. */
+    fun downloadVideo(fileId: Int) {
+        require(fileId > 0) { "Invalid Telegram file" }
+        mutableDownloads.value = mutableDownloads.value + (fileId to TelegramDownloadState.STARTING)
+        send(TdApi.DownloadFile(fileId, 32, 0L, 0L, false)) { result ->
+            if (result is TdApi.File) updateDownload(result)
+        }
+    }
+
+    fun cancelVideoDownload(fileId: Int) {
+        send(TdApi.CancelDownloadFile(fileId, false)) { result ->
+            if (result is TdApi.Ok) {
+                mutableDownloads.value = mutableDownloads.value - fileId
+            }
+        }
+    }
+
+    private fun upsertChat(chat: TdApi.Chat) {
+        val item = TelegramChatSummary(chat.id, chat.title.orEmpty())
+        mutableChats.value = (mutableChats.value.filterNot { it.id == item.id } + item)
+            .sortedBy { it.title.lowercase() }
+    }
+
+    private fun addVideoIfSupported(message: TdApi.Message) {
+        val media = when (val content = message.content) {
+            is TdApi.MessageVideo -> content.video?.let { video ->
+                Triple(video.video.id, video.fileName, video.duration)
+            }
+            is TdApi.MessageDocument -> content.document?.takeIf {
+                it.mimeType.startsWith("video/", ignoreCase = true) ||
+                    it.fileName.substringAfterLast('.', "").lowercase() in setOf("mp4", "mkv", "mov", "avi", "webm", "m4v")
+            }?.let { Triple(it.document.id, it.fileName, 0) }
+            else -> null
+        } ?: return
+        val caption = when (val content = message.content) {
+            is TdApi.MessageVideo -> content.caption.text
+            is TdApi.MessageDocument -> content.caption.text
+            else -> ""
+        }
+        val entry = TelegramVideoEntry(
+            chatId = message.chatId,
+            messageId = message.id,
+            fileId = media.first,
+            fileName = media.second.ifBlank { "Telegram video" },
+            durationSeconds = media.third,
+            caption = caption,
+        )
+        mutableVideos.value = (mutableVideos.value.filterNot {
+            it.chatId == entry.chatId && it.messageId == entry.messageId
+        } + entry).sortedByDescending { it.messageId }
+    }
+
+    private fun updateDownload(file: TdApi.File) {
+        val localPath = file.local?.path.orEmpty()
+        val status = when {
+            file.local?.isDownloadingCompleted == true -> TelegramDownloadState.COMPLETE
+            file.local?.isDownloadingActive == true -> TelegramDownloadState.DOWNLOADING
+            else -> TelegramDownloadState.STARTING
+        }
+        mutableDownloads.value = mutableDownloads.value + (file.id to status)
+        if (status == TelegramDownloadState.COMPLETE && localPath.isNotBlank()) {
+            // The path is exposed as a completed local file for the app's playback layer.
+            mutableVideos.value = mutableVideos.value.map {
+                if (it.fileId == file.id) it.copy(localPath = localPath) else it
+            }
+        }
     }
 
     @Synchronized
@@ -168,7 +274,7 @@ object TelegramTdlibPlatform {
         }
     }
 
-    private fun send(function: TdApi.Function<*>) {
+    private fun send(function: TdApi.Function<*>, onResult: (TdApi.Object) -> Unit = {}) {
         val active = client ?: error("Connect Telegram first")
         active.send(function) { result ->
             if (result is TdApi.Error) {
@@ -176,6 +282,8 @@ object TelegramTdlibPlatform {
                     TelegramAuthStatus.ERROR,
                     result.message ?: "Telegram request failed",
                 )
+            } else {
+                onResult(result)
             }
         }
     }
@@ -236,3 +344,25 @@ data class TelegramAuthSnapshot(
     val status: TelegramAuthStatus = TelegramAuthStatus.DISCONNECTED,
     val detail: String = "",
 )
+
+
+data class TelegramChatSummary(
+    val id: Long,
+    val title: String,
+)
+
+data class TelegramVideoEntry(
+    val chatId: Long,
+    val messageId: Long,
+    val fileId: Int,
+    val fileName: String,
+    val durationSeconds: Int,
+    val caption: String,
+    val localPath: String? = null,
+)
+
+enum class TelegramDownloadState {
+    STARTING,
+    DOWNLOADING,
+    COMPLETE,
+}
