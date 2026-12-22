@@ -47,6 +47,28 @@ class LocalMediaFilenameParserTest {
     }
 
     @Test
+    fun preservesTitleAndYearInsideSeparateReleaseBrackets() {
+        val hope = assertNotNull(LocalMediaFilenameParser.parse("[Hope] [2026] [480p] [T4TSA].mkv"))
+        assertEquals("Hope", hope.title)
+        assertEquals(2026, hope.year)
+
+        val passenger = assertNotNull(LocalMediaFilenameParser.parse("[Passenger] [2026] [480p].mkv"))
+        assertEquals("Passenger", passenger.title)
+        assertEquals(2026, passenger.year)
+
+        val primetime = assertNotNull(LocalMediaFilenameParser.parse("[Primetime] [2026] [720p].mkv"))
+        assertEquals("Primetime", primetime.title)
+        assertEquals(2026, primetime.year)
+    }
+
+    @Test
+    fun parsesUnderscoreWrappedTitleAndYear() {
+        val hint = assertNotNull(LocalMediaFilenameParser.parse("_The_End_of_Oak_Street_2026_480p.mkv"))
+        assertEquals("The End of Oak Street", hint.title)
+        assertEquals(2026, hint.year)
+    }
+
+    @Test
     fun rejectsEmptyNames() {
         assertNull(LocalMediaFilenameParser.parse(""))
         assertNull(LocalMediaFilenameParser.parse(".mkv"))
