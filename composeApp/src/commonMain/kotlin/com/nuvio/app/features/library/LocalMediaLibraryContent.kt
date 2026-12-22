@@ -12,9 +12,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -53,6 +50,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.home.components.HomePosterCard
+import com.nuvio.app.features.home.components.PosterGridRow
+import com.nuvio.app.features.home.components.posterGridColumnCountForWidth
 
 internal fun LazyListScope.LocalMediaLibraryContent(
     result: LocalMediaScanResult?,
@@ -621,20 +620,17 @@ private fun LocalMediaPosterBrowser(
     ) {
         if (selected == null) {
             BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-                val columnCount = (maxWidth / 144.dp).toInt().coerceAtLeast(2)
-                val rowCount = (allPosters.size + columnCount - 1) / columnCount
-                LazyVerticalGrid(
-                    columns = GridCells.Adaptive(minSize = 132.dp),
-                    modifier = Modifier.fillMaxWidth().height((rowCount * 252).dp),
-                    userScrollEnabled = false,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp),
-                ) {
-                    items(allPosters, key = { it.key }) { poster ->
-                        HomePosterCard(
-                            item = poster.preview,
+                val columnCount = posterGridColumnCountForWidth(maxWidth)
+                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    allPosters.chunked(columnCount).forEach { rowPosters ->
+                        PosterGridRow(
+                            items = rowPosters.map { it.preview },
+                            columns = columnCount,
                             modifier = Modifier.fillMaxWidth(),
-                            onClick = {
+                            onPosterClick = { preview ->
+                                val poster = rowPosters.firstOrNull {
+                                    it.preview.id == preview.id && it.preview.type == preview.type
+                                } ?: return@PosterGridRow
                                 val isResolvedMetadata = !poster.preview.id.startsWith("local-")
                                 if (isResolvedMetadata && onPreviewClick != null) {
                                     onPreviewClick(poster.preview)
