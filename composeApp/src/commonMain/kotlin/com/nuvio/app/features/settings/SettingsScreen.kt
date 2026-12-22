@@ -802,8 +802,7 @@ private fun MobileSettingsScreen(
                     onTelegramClick = { onPageChange(SettingsPage.Telegram) },
                 )
                 SettingsPage.Telegram -> TelegramSettingsScreen()
-                SettingsPage.Telegram -> TelegramSettingsScreen()
-                    SettingsPage.TmdbEnrichment -> tmdbSettingsContent(
+                SettingsPage.TmdbEnrichment -> tmdbSettingsContent(
                     isTablet = false,
                     settings = tmdbSettings,
                 )
@@ -1225,7 +1224,9 @@ private fun TabletSettingsScreen(
                         onMdbListClick = { onPageChange(SettingsPage.MdbListRatings) },
                         onDebridClick = { onPageChange(SettingsPage.Debrid) },
                         onUsenetClick = { onPageChange(SettingsPage.Usenet) },
+                        onTelegramClick = { onPageChange(SettingsPage.Telegram) },
                     )
+                    SettingsPage.Telegram -> TelegramSettingsScreen()
                     SettingsPage.TmdbEnrichment -> tmdbSettingsContent(
                         isTablet = true,
                         settings = tmdbSettings,
