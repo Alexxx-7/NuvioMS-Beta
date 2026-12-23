@@ -374,28 +374,8 @@ fun LibraryScreen(
         }
         localMediaMatches = localMediaMatches + matches
 
-        // Automatically add only a unique, exact title + year match.
-        val savedKeys = uiState.items.mapTo(mutableSetOf()) { "${it.type}|${it.id}" }
-        missingHints.forEach { (title, year, isEpisode) ->
-            val key = "${title.lowercase()}|${year ?: 0}|${if (isEpisode) "tv" else "movie"}"
-            val exactMatches = matches[key].orEmpty().filter { candidate ->
-                localMediaMatchConfidence(
-                    sourceTitle = title,
-                    sourceYear = year,
-                    candidateTitle = candidate.name,
-                    candidateYear = candidate.releaseInfo?.toIntOrNull(),
-                ) == LocalMediaMatchConfidence.STRONG
-            }
-            val candidate = exactMatches.singleOrNull() ?: return@forEach
-            val libraryKey = "${candidate.type}|${candidate.id}"
-            if (libraryKey !in savedKeys) {
-                val tmdbId = candidate.id.substringAfter("tmdb:").toIntOrNull()
-                LibraryRepository.save(
-                    candidate.toLibraryItem(LibraryClock.nowEpochMs()).copy(tmdbId = tmdbId),
-                )
-                savedKeys += libraryKey
-            }
-        }
+        // Matching Your Media is metadata-only. Saving to the user's Saved library
+        // must remain an explicit action from the "Add to Library" control.
     }
 
     ScreenActivityEffect(sourceMode, cloudSettings.cloudLibraryEnabled, cloudSettings.providerApiKeys) { screenActive ->
