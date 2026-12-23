@@ -197,16 +197,15 @@ actual fun PlatformPlayerSurface(
         playbackMediaItemFromUrl(sourceUrl, sanitizePlaybackResponseHeaders(sourceResponseHeaders), normalizeStreamType(streamType))
             .localConfiguration?.mimeType == MimeTypes.APPLICATION_M3U8
     }
-    // Keep the stable Media3/ExoPlayer path as the primary Android playback route.
-    // A persisted Libmpv selection must not redirect every online stream into the native
-    // player surface: a native startup failure there can close the whole app. HEVC support
-    // will be integrated as a codec-specific fallback, not as a replacement for normal playback.
+    // Local files respect the user's selected Android playback engine.
     val isLocalLibraryUri = sourceUrl.startsWith("content://", ignoreCase = true) ||
         sourceUrl.startsWith("file://", ignoreCase = true)
-    // Media3 remains the primary engine. libmpv is entered only after a real decoder failure.
-    var fallbackStartPositionMs by remember(playerSourceKey) { mutableStateOf<Long?>(null) }
-    var activeEngine by remember(playerSourceKey) {
-        mutableStateOf(ResolvedAndroidPlaybackEngine.ExoPlayer)
+    val requestedEngine = when {
+        clearKeysNeedExoPlayer -> AndroidPlaybackEngine.ExoPlayer
+        else -> playbackEngine ?: playerSettings.androidPlaybackEngine
+    }
+    val activeEngine by remember(playerSourceKey, requestedEngine) {
+        mutableStateOf(requestedEngine.initialAndroidEngine())
     }
 
 
@@ -231,24 +230,11 @@ actual fun PlatformPlayerSurface(
             onControllerReady = onControllerReady,
             onSnapshot = onSnapshot,
             onError = onError,
-            onDecoderFailure = if (!clearKeysNeedExoPlayer) {
-                { positionMs ->
-                    fallbackStartPositionMs = positionMs
-                    Log.w(TAG, "Media3 decoder failed; switching this source to the isolated libmpv fallback.")
-                    activeEngine = ResolvedAndroidPlaybackEngine.Libmpv
-                    onError(null)
-                }
-            } else null,
+            onDecoderFailure = null,
         )
         ResolvedAndroidPlaybackEngine.Libmpv -> {
-            val libmpvStartPositionMs = fallbackStartPositionMs
-                ?: initialPositionMs?.takeIf { it > 0L }
-                ?: 0L
-            val libmpvStartFraction = if (fallbackStartPositionMs != null) {
-                null
-            } else {
-                initialProgressFraction.resumeStartFraction(libmpvStartPositionMs)
-            }
+            val libmpvStartPositionMs = initialPositionMs?.takeIf { it > 0L } ?: 0L
+            val libmpvStartFraction = initialProgressFraction.resumeStartFraction(libmpvStartPositionMs)
             LaunchedEffect(initialPositionRequestKey) {
                 initialPositionRequestKey?.let { key ->
                     onInitialPositionHandled(key, libmpvStartPositionMs > 0L || libmpvStartFraction != null)
@@ -264,9 +250,9 @@ actual fun PlatformPlayerSurface(
                 playWhenReady = playWhenReady,
                 resizeMode = resizeMode,
                 videoOutput = playerSettings.androidLibmpvVideoOutput,
-                // This path is entered only after Media3 reports a decoder failure. Use software
-                // decoding so unsupported HEVC profiles are not sent back to the same hardware codec.
-                hardwareDecodingEnabled = false,
+                // Local HEVC files can exceed the device hardware decoder's supported profile.
+                // Prefer libmpv software decoding for local files; network streams keep the user setting.
+                hardwareDecodingEnabled = playerSettings.androidLibmpvHardwareDecodingEnabled,
                 yuv420pEnabled = playerSettings.androidLibmpvYuv420pEnabled,
                 preferredSubtitleLanguage = playerSettings.preferredSubtitleLanguage,
                 startPositionMs = libmpvStartPositionMs,
@@ -313,7 +299,7 @@ private fun ExoPlayerSurface(
     onControllerReady: (PlayerEngineController) -> Unit,
     onSnapshot: (PlayerPlaybackSnapshot) -> Unit,
     onError: (String?) -> Unit,
-    onDecoderFailure: ((positionMs: Long) -> Unit)? = null,
+    onDecoderFailure: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -850,7 +836,7 @@ private fun ExoPlayerSurface(
             // on the normal error path; switching engines for those errors can crash
             // the native player and close the app.
             if (onDecoderFailure != null && error.isDecoderFailure()) {
-                onDecoderFailure(exoPlayer.currentPosition.coerceAtLeast(0L))
+                onDecoderFailure()
                 return
             }
             latestOnError.value(runBlocking { error.toDisplayMessage() })
