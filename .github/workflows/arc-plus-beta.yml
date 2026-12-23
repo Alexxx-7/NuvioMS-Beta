@@ -68,10 +68,20 @@ jobs:
           cp "$java_dir"/*.java composeApp/src/androidMain/java/org/drinkless/tdlib/
           native_dir="composeApp/src/androidMain/jniLibs/arm64-v8a"
           mkdir -p "$native_dir"
-          find "${RUNNER_TEMP}/tdlib-unpacked" -type f -name '*.so' -exec cp {} "$native_dir/" \;
+          find "${RUNNER_TEMP}/tdlib-unpacked" -type f -name '*.so' -exec cp {} "$native_dir/" \\;
           test -s "$native_dir/libtdjni.so"
-          echo "Staged TDLib Java binding and native libraries:"
-          find composeApp/src/androidMain/java/org/drinkless/tdlib "$native_dir" -maxdepth 1 -type f -printf '%f %s bytes\n' | sort
+
+          # Compile the official Java API into a JAR; Kotlin source roots do not
+          # compile Java files, so source staging alone leaves R8 with missing classes.
+          android_jar="$(find "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/platforms" -name android.jar | sort -V | tail -n 1)"
+          test -s "$android_jar"
+          classes_dir="${RUNNER_TEMP}/tdlib-classes"
+          mkdir -p "$classes_dir" composeApp/build/generated/tdlib
+          javac -source 8 -target 8 -cp "$android_jar" -d "$classes_dir" "$java_dir"/*.java
+          jar cf composeApp/build/generated/tdlib/tdlib.jar -C "$classes_dir" .
+          test -s composeApp/build/generated/tdlib/tdlib.jar
+          echo "Staged TDLib Java API JAR and native libraries:"
+          ls -lh composeApp/build/generated/tdlib/tdlib.jar "$native_dir"/*.so
 
       - name: Set up Java
         uses: actions/setup-java@v5
