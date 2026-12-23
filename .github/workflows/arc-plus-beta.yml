@@ -82,6 +82,10 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v6
 
+      - name: Build HEVC-enabled libmpv Android AAR
+        run: ${GITHUB_WORKSPACE}/scripts/build-hevc-libmpv.sh
+
+
       - name: Prepare runtime properties
         env:
           LOCAL_PROPERTIES_BASE64: ${{ secrets.NUVIO_LOCAL_PROPERTIES_BASE64 }}

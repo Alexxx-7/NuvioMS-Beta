@@ -1,0 +1,61 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT="${RUNNER_TEMP:-/tmp}/mpv-android-hevc"
+rm -rf "$ROOT"
+git clone --depth 1 --branch library https://github.com/abdallahmehiz/mpv-android.git "$ROOT"
+
+# The upstream build keeps FFmpeg lean. Explicitly enable the HEVC decoder and
+# parser, then fail the build unless FFmpeg's generated configuration confirms
+# both are compiled in.
+python3 - "$ROOT/buildscripts/scripts/ffmpeg.sh" <<'PY'
+from pathlib import Path
+import sys
+
+path = Path(sys.argv[1])
+source = path.read_text()
+needle = '\t--enable-{mbedtls,libdav1d,libxml2} --disable-vulkan\n'
+replacement = needle + '\t--enable-decoder=hevc --enable-parser=hevc\n'
+if '--enable-decoder=hevc' not in source:
+    if needle not in source:
+        raise SystemExit('Could not locate FFmpeg configure arguments in upstream mpv-android')
+    source = source.replace(needle, replacement, 1)
+
+configure = '../configure "${args[@]}"\n'
+check = configure + '''grep -Eq '^#define CONFIG_HEVC_DECODER 1$' config.h
+grep -Eq '^#define CONFIG_HEVC_PARSER 1$' config.h
+'''
+if 'CONFIG_HEVC_DECODER 1' not in source:
+    if configure not in source:
+        raise SystemExit('Could not locate FFmpeg configure invocation')
+    source = source.replace(configure, check, 1)
+path.write_text(source)
+PY
+
+sudo apt-get update
+sudo apt-get install -y \
+  build-essential curl git libtool libtool-bin pkg-config python3 python3-pip \
+  unzip wget lld clang cmake ninja-build meson autoconf automake yasm nasm \
+  texinfo help2man gperf autopoint bison flex gettext
+python3 -m pip install --break-system-packages jsonschema jinja2
+
+cd "$ROOT"
+export IN_CI=1
+export cores="${NUMBER_OF_PROCESSORS:-4}"
+./buildscripts/download.sh
+./buildscripts/buildall.sh --arch arm64 mpv-android
+
+chmod +x ./gradlew
+./gradlew :lib:publishToMavenLocal --no-daemon
+
+AAR="$(find "$HOME/.m2/repository/io/github/abdallahmehiz/mpv-android-lib" -type f -name '*.aar' -print -quit)"
+if [[ -z "$AAR" ]]; then
+  echo "::error::The HEVC-enabled mpv Android AAR was not published to Maven Local."
+  exit 1
+fi
+if ! unzip -l "$AAR" | grep -q 'jni/arm64-v8a/libmpv.so'; then
+  echo "::error::Published mpv AAR does not contain the ARM64 libmpv binary."
+  exit 1
+fi
+echo "HEVC-enabled ARM64 libmpv AAR published: $AAR"
+sha256sum "$AAR"
