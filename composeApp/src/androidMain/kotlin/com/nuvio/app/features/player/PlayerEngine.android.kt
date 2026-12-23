@@ -252,7 +252,7 @@ actual fun PlatformPlayerSurface(
                 videoOutput = playerSettings.androidLibmpvVideoOutput,
                 // Local HEVC files can exceed the device hardware decoder's supported profile.
                 // Prefer libmpv software decoding for local files; network streams keep the user setting.
-                hardwareDecodingEnabled = playerSettings.androidLibmpvHardwareDecodingEnabled && !isLocalLibraryUri,
+                hardwareDecodingEnabled = playerSettings.androidLibmpvHardwareDecodingEnabled,
                 yuv420pEnabled = playerSettings.androidLibmpvYuv420pEnabled,
                 preferredSubtitleLanguage = playerSettings.preferredSubtitleLanguage,
                 startPositionMs = libmpvStartPositionMs,
