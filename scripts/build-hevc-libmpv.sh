@@ -32,6 +32,25 @@ if 'CONFIG_HEVC_DECODER 1' not in source:
 path.write_text(source)
 PY
 
+# mpv upstream has since incorporated the Android-safe Vulkan function lookup
+# in hwdec_vulkan.c. The bundled downstream patch still contains its old hunk
+# for that file, which no longer applies. Keep only the still-needed context.c
+# hunk, and fail clearly if the expected patch layout changes.
+python3 - "$ROOT/buildscripts/patches/0001-vulkan-load-vulkan-1.1-functions-via-get_proc_addr.patch" <<'PY'
+from pathlib import Path
+import sys
+
+path = Path(sys.argv[1])
+patch = path.read_text()
+marker = "diff --git a/video/out/vulkan/context.c"
+if marker not in patch:
+    raise SystemExit("Could not find the Vulkan context patch section")
+context_patch = marker + patch.split(marker, 1)[1]
+if "GetPhysicalDeviceProperties2" not in context_patch:
+    raise SystemExit("The retained Vulkan context patch is incomplete")
+path.write_text(context_patch)
+PY
+
 sudo apt-get update
 sudo apt-get install -y \
   build-essential curl git libtool libtool-bin pkg-config python3 python3-pip \
