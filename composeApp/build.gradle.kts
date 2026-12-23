@@ -533,7 +533,8 @@ kotlin {
                 implementation("androidx.media3:media3-database:1.8.0")
                 implementation("androidx.media3:media3-effect:1.8.0")
                 implementation("androidx.annotation:annotation-experimental:1.3.1")
-                implementation(libs.mpv.android.lib)
+                // Local AAR built from upstream mpv-android CI with HEVC enabled.
+                implementation(files("libs/mpv-android-hevc.aar"))
                 implementation(fileTree(mapOf("dir" to "libs", "include" to listOf("lib-*.aar"))))
                 if (androidDistribution == "full") {
                     implementation(files("libs/quickjs-kt-android-1.0.5-nuvio.aar"))
