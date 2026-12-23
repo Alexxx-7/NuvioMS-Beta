@@ -35,7 +35,7 @@ jobs:
         uses: gradle/actions/setup-gradle@v6
 
       - name: Build HEVC-enabled libmpv Android AAR
-        run: ${GITHUB_WORKSPACE}/scripts/build-hevc-libmpv.sh
+        run: bash "${GITHUB_WORKSPACE}/scripts/build-hevc-libmpv.sh"
 
 
       - name: Download published source archive
