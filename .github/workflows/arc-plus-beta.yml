@@ -78,7 +78,7 @@ jobs:
           classes_dir="${RUNNER_TEMP}/tdlib-classes"
           mkdir -p "$classes_dir" composeApp/build/generated/tdlib
           annotation_jar="${RUNNER_TEMP}/androidx-annotation.jar"
-          curl --fail --location --silent --show-error "https://dl.google.com/dl/android/maven2/androidx/annotation/annotation/1.9.1/annotation-1.9.1.jar" -o "$annotation_jar"
+          curl --fail --location --silent --show-error "https://dl.google.com/dl/android/maven2/androidx/annotation/annotation-jvm/1.9.1/annotation-jvm-1.9.1.jar" -o "$annotation_jar"
           test -s "$annotation_jar"
           javac --release 8 -cp "$android_jar:$annotation_jar" -d "$classes_dir" "$java_dir"/*.java
           jar cf composeApp/build/generated/tdlib/tdlib.jar -C "$classes_dir" .
