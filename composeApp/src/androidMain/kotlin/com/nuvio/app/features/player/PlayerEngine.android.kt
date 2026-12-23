@@ -816,10 +816,19 @@ private fun ExoPlayerSurface(
         }
 
         fun reportPlayerError(error: PlaybackException) {
+            val selectedHevcVideo = exoPlayer.currentTracks.groups.any { group ->
+                group.type == C.TRACK_TYPE_VIDEO && (0 until group.length).any { index ->
+                    group.isTrackSelected(index) &&
+                        group.getTrackFormat(index).sampleMimeType == MimeTypes.VIDEO_H265
+                }
+            }
             if (
-                playerSettings.decoderPriority == DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON &&
+                error.isDecoderFailure() &&
                 effectiveDecoderPriority != DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER &&
-                error.isDecoderFailure()
+                (
+                    playerSettings.decoderPriority == DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON ||
+                        selectedHevcVideo
+                    )
             ) {
                 Log.w(
                     TAG,
@@ -3597,6 +3606,48 @@ private class SubtitleOffsetRenderersFactory(
             )
             .build()
         return AudioSyncTaps.wrapAudioSink(baseAudioSink)
+    }
+
+    override fun buildVideoRenderers(
+        context: Context,
+        extensionRendererMode: Int,
+        mediaCodecSelector: MediaCodecSelector,
+        enableDecoderFallback: Boolean,
+        eventHandler: Handler,
+        eventListener: androidx.media3.exoplayer.video.VideoRendererEventListener,
+        allowedVideoJoiningTimeMs: Long,
+        out: ArrayList<Renderer>,
+    ) {
+        super.buildVideoRenderers(
+            context,
+            extensionRendererMode,
+            mediaCodecSelector,
+            enableDecoderFallback,
+            eventHandler,
+            eventListener,
+            allowedVideoJoiningTimeMs,
+            out,
+        )
+
+        if (extensionRendererMode == DefaultRenderersFactory.EXTENSION_RENDERER_MODE_OFF) return
+
+        var extensionRendererIndex = out.size
+        if (extensionRendererMode == DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER) {
+            extensionRendererIndex--
+        }
+
+        try {
+            val renderer = io.github.anilbeesetti.nextlib.media3ext.ffdecoder.FfmpegVideoRenderer(
+                allowedVideoJoiningTimeMs,
+                eventHandler,
+                eventListener,
+                DefaultRenderersFactory.MAX_DROPPED_VIDEO_FRAME_COUNT_TO_NOTIFY,
+            )
+            out.add(extensionRendererIndex, renderer)
+            Log.i(TAG, "Loaded bundled FFmpeg video renderer.")
+        } catch (e: Exception) {
+            throw RuntimeException("Error instantiating bundled FFmpeg video renderer", e)
+        }
     }
 
     override fun buildAudioRenderers(

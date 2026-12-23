@@ -522,6 +522,7 @@ kotlin {
                 implementation(libs.androidx.media3.exoplayer.dash)
                 implementation(libs.androidx.media3.exoplayer.smoothstreaming)
                 implementation(libs.androidx.media3.exoplayer.rtsp)
+                implementation("io.github.anilbeesetti:nextlib-media3ext:1.8.0-0.9.0")
                 implementation(libs.androidx.media3.datasource)
                 implementation(libs.androidx.media3.datasource.okhttp)
                 implementation(libs.androidx.media3.decoder)
