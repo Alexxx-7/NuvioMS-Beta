@@ -55,7 +55,10 @@ sudo apt-get install -y \
   build-essential curl git libtool libtool-bin pkg-config python3 python3-pip \
   unzip wget lld clang cmake ninja-build meson autoconf automake yasm nasm \
   texinfo help2man gperf autopoint bison flex gettext
-python3 -m pip install --break-system-packages jsonschema jinja2
+python3 -m pip install --break-system-packages --upgrade "meson>=1.11.0" jsonschema jinja2
+hash -r
+meson --version
+python3 -c 'import mesonbuild; from packaging.version import Version; assert Version(mesonbuild.__version__) >= Version("1.11.0"), mesonbuild.__version__'
 
 cd "$ROOT"
 export IN_CI=1
