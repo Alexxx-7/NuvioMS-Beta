@@ -60,8 +60,15 @@ fun MetaPreview.reapplyCustomPosterUrl(pattern: String): MetaPreview {
     return restored.withCustomPosterUrl(pattern)
 }
 
-fun List<MetaPreview>.reapplyCustomPosterUrls(pattern: String): List<MetaPreview> =
-    map { it.reapplyCustomPosterUrl(pattern) }
+fun List<MetaPreview>.reapplyCustomPosterUrls(pattern: String): List<MetaPreview> {
+    // Home publishes cached sections repeatedly while catalog batches finish. When custom
+    // posters are disabled and no item carries an old overlay, preserve the original list
+    // instead of allocating and walking a new list on every publication.
+    if (pattern.isBlank() && none { it.rawPosterUrl != null || it.rawLandscapePosterUrl != null }) {
+        return this
+    }
+    return map { it.reapplyCustomPosterUrl(pattern) }
+}
 
 fun List<MetaPreview>.withCustomPosterUrls(pattern: String): List<MetaPreview> {
     if (pattern.isBlank()) return this
