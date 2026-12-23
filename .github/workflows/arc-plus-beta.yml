@@ -175,7 +175,10 @@ jobs:
           fi
 
       - name: Build Android beta APK
-        run: ./gradlew :androidApp:assembleFullBenchmark -Pnuvio.android.distribution=full -Pnuvio.ios.distribution=appstore --stacktrace
+        # The repository defaults request 12 GiB for Gradle and 8 GiB for
+        # the Kotlin daemon, which is excessive for a standard hosted runner.
+        # Bound CI memory and parallel workers so R8 can finish reliably.
+        run: ./gradlew :androidApp:assembleFullBenchmark -Pnuvio.android.distribution=full -Pnuvio.ios.distribution=appstore -Pkotlin.daemon.jvmargs=-Xmx2g -Dorg.gradle.jvmargs="-Xmx5g -Dfile.encoding=UTF-8 -XX:MaxMetaspaceSize=1g" --max-workers=2 --stacktrace
 
       - name: Verify APK
         run: |
