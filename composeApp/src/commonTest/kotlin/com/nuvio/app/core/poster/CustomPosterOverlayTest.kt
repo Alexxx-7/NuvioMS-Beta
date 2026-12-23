@@ -6,6 +6,7 @@ import com.nuvio.app.features.watchprogress.ContinueWatchingItem
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertSame
 
 class CustomPosterOverlayTest {
 
@@ -159,6 +160,26 @@ class CustomPosterOverlayTest {
         )
         val result = items.withCustomPosterUrls("")
         assertEquals(items, result)
+    }
+
+    @Test
+    fun reapplyCustomPosterUrls_blank_pattern_reuses_list_when_no_overlays_exist() {
+        val items = listOf(
+            MetaPreview(id = "tt0137523", type = "movie", name = "Test", poster = "https://a.com/1.jpg"),
+            MetaPreview(id = "tt0903747", type = "series", name = "Test 2", poster = "https://a.com/2.jpg"),
+        )
+        assertSame(items, items.reapplyCustomPosterUrls(""))
+    }
+
+    @Test
+    fun reapplyCustomPosterUrls_blank_pattern_still_restores_overlaid_items() {
+        val original = MetaPreview(
+            id = "tt0137523", type = "movie", name = "Test", poster = "https://a.com/original.jpg",
+        )
+        val overlaid = original.withCustomPosterUrl(rpdbPattern)
+        val result = listOf(overlaid).reapplyCustomPosterUrls("")
+        assertEquals("https://a.com/original.jpg", result.single().poster)
+        assertNull(result.single().rawPosterUrl)
     }
 
     @Test
