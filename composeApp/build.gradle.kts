@@ -534,7 +534,12 @@ kotlin {
                 implementation("androidx.media3:media3-effect:1.8.0")
                 implementation("androidx.annotation:annotation-experimental:1.3.1")
                 // Restore the upstream Maven mpv-android runtime while isolating the playback crash.
-                implementation(libs.mpv.android.lib)
+                // Prefer the locally built HEVC-enabled AAR in CI; retain Maven fallback for local builds.
+                if (file("libs/mpv-android-hevc.aar").exists()) {
+                    implementation(files("libs/mpv-android-hevc.aar"))
+                } else {
+                    implementation(libs.mpv.android.lib)
+                }
                 implementation(fileTree(mapOf("dir" to "libs", "include" to listOf("lib-*.aar"))))
                 if (androidDistribution == "full") {
                     implementation(files("libs/quickjs-kt-android-1.0.5-nuvio.aar"))
