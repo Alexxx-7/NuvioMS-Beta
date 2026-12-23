@@ -41,8 +41,8 @@ if '--enable-decoder=hevc' not in source:
 
 configure = '../configure "${args[@]}"\n'
 check = configure + '''test -s config_components.h
-grep -Eq '^#define CONFIG_HEVC_DECODER 1$' "$CONFIG"
-grep -Eq '^#define CONFIG_HEVC_PARSER 1$' "$CONFIG"
+grep -Eq '^#define CONFIG_HEVC_DECODER 1$' config_components.h
+grep -Eq '^#define CONFIG_HEVC_PARSER 1$' config_components.h
 '''
 if 'CONFIG_HEVC_DECODER 1' not in source:
     if configure not in source:
