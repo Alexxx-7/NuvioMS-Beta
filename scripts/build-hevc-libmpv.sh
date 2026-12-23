@@ -1,9 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-ROOT="${RUNNER_TEMP:-/tmp}/mpv-android-hevc"
-rm -rf "$ROOT"
-git clone --depth 1 --branch library https://github.com/abdallahmehiz/mpv-android.git "$ROOT"
+ROOT="${GITHUB_WORKSPACE}/mpv-android-source"
+test -d "$ROOT/buildscripts"
 
 # mbedTLS is linked into libmpv.so. Its upstream Android build currently emits
 # non-PIC static objects, which fail at the final AArch64 shared-library link.
@@ -69,33 +68,31 @@ if "GetPhysicalDeviceProperties2" not in context_patch:
 path.write_text(context_patch)
 PY
 
-sudo apt-get update
-sudo apt-get install -y \
-  build-essential curl git libtool libtool-bin pkg-config python3 python3-pip \
-  unzip wget lld clang cmake ninja-build meson autoconf automake yasm nasm \
-  texinfo help2man gperf autopoint bison flex gettext
-python3 -m pip install --break-system-packages --upgrade "meson>=1.11.0" jsonschema jinja2
-hash -r
-meson --version
-python3 -c 'from importlib.metadata import version; from packaging.version import Version; v=version("meson"); assert Version(v) >= Version("1.11.0"), v; print("Verified Meson", v)'
+cd "$ROOT/buildscripts"
+./download.sh > /dev/null
+./buildall.sh --arch arm64 mpv
+./buildall.sh -n
 
-cd "$ROOT"
-export IN_CI=1
-export cores="${NUMBER_OF_PROCESSORS:-4}"
-(cd buildscripts && ./download.sh)
-./buildscripts/buildall.sh --arch arm64 mpv-android
-
-chmod +x ./gradlew
-./gradlew :lib:publishToMavenLocal --no-daemon
-
-AAR="$(find "$HOME/.m2/repository/io/github/abdallahmehiz/mpv-android-lib" -type f -name '*.aar' -print -quit)"
-if [[ -z "$AAR" ]]; then
-  echo "::error::The HEVC-enabled mpv Android AAR was not published to Maven Local."
+AAR="$ROOT/lib/build/outputs/aar/lib.aar"
+test -s "$AAR" || {
+  echo "::error::Upstream build did not produce lib/build/outputs/aar/lib.aar"
   exit 1
-fi
-if ! unzip -l "$AAR" | grep -q 'jni/arm64-v8a/libmpv.so'; then
-  echo "::error::Published mpv AAR does not contain the ARM64 libmpv binary."
+}
+unzip -l "$AAR" | grep -q 'jni/arm64-v8a/libmpv.so' || {
+  echo "::error::Generated AAR has no ARM64 libmpv.so"
   exit 1
-fi
-echo "HEVC-enabled ARM64 libmpv AAR published: $AAR"
-sha256sum "$AAR"
+}
+
+CONFIG="$(find "$ROOT/buildscripts/deps/ffmpeg" -type f -name config_components.h -print -quit)"
+test -n "$CONFIG" || {
+  echo "::error::FFmpeg config_components.h was not found"
+  exit 1
+}
+grep -Eq '^#define CONFIG_HEVC_DECODER 1 "$CONFIG"
+grep -Eq '^#define CONFIG_HEVC_PARSER 1 "$CONFIG"
+
+mkdir -p "$GITHUB_WORKSPACE/composeApp/libs"
+cp "$AAR" "$GITHUB_WORKSPACE/composeApp/libs/mpv-android-hevc.aar"
+test -s "$GITHUB_WORKSPACE/composeApp/libs/mpv-android-hevc.aar"
+echo "Verified HEVC-enabled ARM64 AAR:"
+sha256sum "$GITHUB_WORKSPACE/composeApp/libs/mpv-android-hevc.aar"
