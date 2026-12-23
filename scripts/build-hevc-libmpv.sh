@@ -15,8 +15,8 @@ import sys
 
 path = Path(sys.argv[1])
 source = path.read_text()
-needle = '. ../../include/path.sh\\n'
-replacement = needle + '\\n# Required because mbedTLS static archives are linked into libmpv.so.\\nexport CFLAGS="${CFLAGS:-} -fPIC"\\n'
+needle = '. ../../include/path.sh\n'
+replacement = needle + '\n# Required because mbedTLS static archives are linked into libmpv.so.\nexport CFLAGS="${CFLAGS:-} -fPIC"\n'
 if 'export CFLAGS="${CFLAGS:-} -fPIC"' not in source:
     if needle not in source:
         raise SystemExit('Could not locate mbedTLS build environment setup')
