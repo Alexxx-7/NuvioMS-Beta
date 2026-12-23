@@ -494,14 +494,14 @@ kotlin {
         }
         androidMain {
             kotlin.srcDir(project.file(androidDistributionSourceDir))
-            // TDLib ships its official Java API alongside the Android JNI library.
-            // Explicitly expose the staged Java source root to the KMP Android compiler.
-            kotlin.srcDir(project.file("src/androidMain/java"))
+            // TDLib's Java API is compiled into a small JAR by the Android beta workflow.
             if (androidDistribution == "full") {
                 kotlin.srcDir(fullCommonSourceDir)
             }
 
             dependencies {
+                // Official TDLib Java bindings; the matching JNI runtime is packaged separately.
+                implementation(files(layout.buildDirectory.file("generated/tdlib/tdlib.jar")))
                 implementation(files(sherpaOnnxAar).builtBy(downloadAudioSyncRuntime))
                 implementation(libs.compose.uiToolingPreview)
                 implementation(libs.androidx.appcompat)
