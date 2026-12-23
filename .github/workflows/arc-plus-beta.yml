@@ -20,7 +20,7 @@ concurrency:
 
 jobs:
   beta-apk:
-    name: Build NuvioMS fullDebug APK
+    name: Build NuvioMS optimized fullBenchmark APK
     runs-on: ubuntu-latest
 
     steps:
@@ -162,17 +162,17 @@ jobs:
           fi
 
       - name: Build Android beta APK
-        run: ./gradlew :androidApp:assembleFullDebug -Pnuvio.android.distribution=full -Pnuvio.ios.distribution=appstore --stacktrace
+        run: ./gradlew :androidApp:assembleFullBenchmark -Pnuvio.android.distribution=full -Pnuvio.ios.distribution=appstore --stacktrace
 
       - name: Verify APK
         run: |
-          test -s androidApp/build/outputs/apk/full/debug/androidApp-full-debug.apk
+          test -s androidApp/build/outputs/apk/full/benchmark/androidApp-full-benchmark.apk
           sha256sum androidApp/build/outputs/apk/full/debug/androidApp-full-debug.apk
 
       - name: Upload NuvioMS beta APK
         uses: actions/upload-artifact@v7
         with:
-          name: nuvioms-beta-apk
+          name: nuvioms-beta-optimized-apk
           path: androidApp/build/outputs/apk/full/debug/androidApp-full-debug.apk
           if-no-files-found: error
           retention-days: 14
