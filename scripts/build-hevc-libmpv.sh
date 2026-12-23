@@ -41,8 +41,8 @@ if '--enable-decoder=hevc' not in source:
 
 configure = '../configure "${args[@]}"\n'
 check = configure + '''test -s config_components.h
-grep -Eq '^#define CONFIG_HEVC_DECODER 1$' config_components.h
-grep -Eq '^#define CONFIG_HEVC_PARSER 1$' config_components.h
+grep -Eq '^#define CONFIG_HEVC_DECODER 1$' "$CONFIG"
+grep -Eq '^#define CONFIG_HEVC_PARSER 1$' "$CONFIG"
 '''
 if 'CONFIG_HEVC_DECODER 1' not in source:
     if configure not in source:
@@ -88,8 +88,8 @@ test -n "$CONFIG" || {
   echo "::error::FFmpeg config_components.h was not found"
   exit 1
 }
-grep -Eq '^#define CONFIG_HEVC_DECODER 1 "$CONFIG"
-grep -Eq '^#define CONFIG_HEVC_PARSER 1 "$CONFIG"
+grep -Eq '^#define CONFIG_HEVC_DECODER 1$' "$CONFIG"
+grep -Eq '^#define CONFIG_HEVC_PARSER 1$' "$CONFIG"
 
 mkdir -p "$GITHUB_WORKSPACE/composeApp/libs"
 cp "$AAR" "$GITHUB_WORKSPACE/composeApp/libs/mpv-android-hevc.aar"
