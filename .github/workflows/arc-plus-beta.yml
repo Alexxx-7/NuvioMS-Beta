@@ -68,7 +68,7 @@ jobs:
           cp "$java_dir"/*.java composeApp/src/androidMain/java/org/drinkless/tdlib/
           native_dir="composeApp/src/androidMain/jniLibs/arm64-v8a"
           mkdir -p "$native_dir"
-          find "${RUNNER_TEMP}/tdlib-unpacked" -type f -name '*.so' -exec cp {} "$native_dir/" +
+          find "${RUNNER_TEMP}/tdlib-unpacked" -type f -name '*.so' -exec cp -t "$native_dir" {} +
           test -s "$native_dir/libtdjni.so"
 
           # Compile the official Java API into a JAR; Kotlin source roots do not
