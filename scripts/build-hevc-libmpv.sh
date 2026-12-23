@@ -58,7 +58,7 @@ sudo apt-get install -y \
 python3 -m pip install --break-system-packages --upgrade "meson>=1.11.0" jsonschema jinja2
 hash -r
 meson --version
-python3 -c 'import mesonbuild; from packaging.version import Version; assert Version(mesonbuild.__version__) >= Version("1.11.0"), mesonbuild.__version__'
+python3 -c 'from importlib.metadata import version; from packaging.version import Version; v=version("meson"); assert Version(v) >= Version("1.11.0"), v; print("Verified Meson", v)'
 
 cd "$ROOT"
 export IN_CI=1
