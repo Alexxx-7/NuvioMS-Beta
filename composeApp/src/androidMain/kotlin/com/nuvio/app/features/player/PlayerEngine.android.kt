@@ -203,9 +203,10 @@ actual fun PlatformPlayerSurface(
     // will be integrated as a codec-specific fallback, not as a replacement for normal playback.
     val isLocalLibraryUri = sourceUrl.startsWith("content://", ignoreCase = true) ||
         sourceUrl.startsWith("file://", ignoreCase = true)
-    val requestedEngine = AndroidPlaybackEngine.ExoPlayer
-    val activeEngine by remember(playerSourceKey, requestedEngine) {
-        mutableStateOf(requestedEngine.initialAndroidEngine())
+    // Media3 remains the primary engine. libmpv is entered only after a real decoder failure.
+    var fallbackStartPositionMs by remember(playerSourceKey) { mutableStateOf<Long?>(null) }
+    var activeEngine by remember(playerSourceKey) {
+        mutableStateOf(ResolvedAndroidPlaybackEngine.ExoPlayer)
     }
 
 
@@ -230,11 +231,24 @@ actual fun PlatformPlayerSurface(
             onControllerReady = onControllerReady,
             onSnapshot = onSnapshot,
             onError = onError,
-            onDecoderFailure = null,
+            onDecoderFailure = if (!clearKeysNeedExoPlayer) {
+                { positionMs ->
+                    fallbackStartPositionMs = positionMs
+                    Log.w(TAG, "Media3 decoder failed; switching this source to the isolated libmpv fallback.")
+                    activeEngine = ResolvedAndroidPlaybackEngine.Libmpv
+                    onError(null)
+                }
+            } else null,
         )
         ResolvedAndroidPlaybackEngine.Libmpv -> {
-            val libmpvStartPositionMs = initialPositionMs?.takeIf { it > 0L } ?: 0L
-            val libmpvStartFraction = initialProgressFraction.resumeStartFraction(libmpvStartPositionMs)
+            val libmpvStartPositionMs = fallbackStartPositionMs
+                ?: initialPositionMs?.takeIf { it > 0L }
+                ?: 0L
+            val libmpvStartFraction = if (fallbackStartPositionMs != null) {
+                null
+            } else {
+                initialProgressFraction.resumeStartFraction(libmpvStartPositionMs)
+            }
             LaunchedEffect(initialPositionRequestKey) {
                 initialPositionRequestKey?.let { key ->
                     onInitialPositionHandled(key, libmpvStartPositionMs > 0L || libmpvStartFraction != null)
@@ -250,9 +264,9 @@ actual fun PlatformPlayerSurface(
                 playWhenReady = playWhenReady,
                 resizeMode = resizeMode,
                 videoOutput = playerSettings.androidLibmpvVideoOutput,
-                // Local HEVC files can exceed the device hardware decoder's supported profile.
-                // Prefer libmpv software decoding for local files; network streams keep the user setting.
-                hardwareDecodingEnabled = playerSettings.androidLibmpvHardwareDecodingEnabled,
+                // This path is entered only after Media3 reports a decoder failure. Use software
+                // decoding so unsupported HEVC profiles are not sent back to the same hardware codec.
+                hardwareDecodingEnabled = false,
                 yuv420pEnabled = playerSettings.androidLibmpvYuv420pEnabled,
                 preferredSubtitleLanguage = playerSettings.preferredSubtitleLanguage,
                 startPositionMs = libmpvStartPositionMs,
@@ -299,7 +313,7 @@ private fun ExoPlayerSurface(
     onControllerReady: (PlayerEngineController) -> Unit,
     onSnapshot: (PlayerPlaybackSnapshot) -> Unit,
     onError: (String?) -> Unit,
-    onDecoderFailure: (() -> Unit)? = null,
+    onDecoderFailure: ((positionMs: Long) -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -836,7 +850,7 @@ private fun ExoPlayerSurface(
             // on the normal error path; switching engines for those errors can crash
             // the native player and close the app.
             if (onDecoderFailure != null && error.isDecoderFailure()) {
-                onDecoderFailure()
+                onDecoderFailure(exoPlayer.currentPosition.coerceAtLeast(0L))
                 return
             }
             latestOnError.value(runBlocking { error.toDisplayMessage() })
