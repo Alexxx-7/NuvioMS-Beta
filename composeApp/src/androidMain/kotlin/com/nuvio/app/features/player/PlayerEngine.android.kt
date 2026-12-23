@@ -204,16 +204,10 @@ actual fun PlatformPlayerSurface(
         clearKeysNeedExoPlayer -> AndroidPlaybackEngine.ExoPlayer
         else -> playbackEngine ?: playerSettings.androidPlaybackEngine
     }
-    // Only local HEVC files that fail in ExoPlayer may switch to the bundled
-    // FFmpeg/libmpv software decoder. Keep the user's selected engine unchanged.
-    var hevcFallbackPositionMs by remember(playerSourceKey, requestedEngine) {
-        mutableStateOf<Long?>(null)
+    val activeEngine by remember(playerSourceKey, requestedEngine) {
+        mutableStateOf(requestedEngine.initialAndroidEngine())
     }
-    val activeEngine = if (hevcFallbackPositionMs != null) {
-        ResolvedAndroidPlaybackEngine.Libmpv
-    } else {
-        requestedEngine.initialAndroidEngine()
-    }
+
 
     when (activeEngine) {
         ResolvedAndroidPlaybackEngine.ExoPlayer -> ExoPlayerSurface(
@@ -236,22 +230,11 @@ actual fun PlatformPlayerSurface(
             onControllerReady = onControllerReady,
             onSnapshot = onSnapshot,
             onError = onError,
-            onDecoderFailure = if (isLocalLibraryUri && clearKeys == null) {
-                { positionMs -> hevcFallbackPositionMs = positionMs }
-            } else {
-                null
-            },
+            onDecoderFailure = null,
         )
         ResolvedAndroidPlaybackEngine.Libmpv -> {
-            val usingHevcSoftwareFallback = hevcFallbackPositionMs != null
-            val libmpvStartPositionMs = hevcFallbackPositionMs
-                ?: initialPositionMs?.takeIf { it > 0L }
-                ?: 0L
-            val libmpvStartFraction = if (usingHevcSoftwareFallback) {
-                null
-            } else {
-                initialProgressFraction.resumeStartFraction(libmpvStartPositionMs)
-            }
+            val libmpvStartPositionMs = initialPositionMs?.takeIf { it > 0L } ?: 0L
+            val libmpvStartFraction = initialProgressFraction.resumeStartFraction(libmpvStartPositionMs)
             LaunchedEffect(initialPositionRequestKey) {
                 initialPositionRequestKey?.let { key ->
                     onInitialPositionHandled(key, libmpvStartPositionMs > 0L || libmpvStartFraction != null)
@@ -269,10 +252,7 @@ actual fun PlatformPlayerSurface(
                 videoOutput = playerSettings.androidLibmpvVideoOutput,
                 // Local HEVC files can exceed the device hardware decoder's supported profile.
                 // Prefer libmpv software decoding for local files; network streams keep the user setting.
-                // A decoder-failure fallback must bypass Android's hardware codec entirely.
-                // This is a per-playback override; the user's saved setting is not modified.
-                hardwareDecodingEnabled = !usingHevcSoftwareFallback &&
-                    playerSettings.androidLibmpvHardwareDecodingEnabled,
+                hardwareDecodingEnabled = playerSettings.androidLibmpvHardwareDecodingEnabled,
                 yuv420pEnabled = playerSettings.androidLibmpvYuv420pEnabled,
                 preferredSubtitleLanguage = playerSettings.preferredSubtitleLanguage,
                 startPositionMs = libmpvStartPositionMs,
@@ -319,7 +299,7 @@ private fun ExoPlayerSurface(
     onControllerReady: (PlayerEngineController) -> Unit,
     onSnapshot: (PlayerPlaybackSnapshot) -> Unit,
     onError: (String?) -> Unit,
-    onDecoderFailure: ((Long) -> Unit)? = null,
+    onDecoderFailure: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -855,18 +835,8 @@ private fun ExoPlayerSurface(
             // decoder failure. IO, permission, and malformed-source errors must stay
             // on the normal error path; switching engines for those errors can crash
             // the native player and close the app.
-            if (
-                onDecoderFailure != null &&
-                error.isDecoderFailure() &&
-                exoPlayer.hasHevcVideoTrack()
-            ) {
-                val resumePositionMs = exoPlayer.currentPosition.coerceAtLeast(0L)
-                Log.w(
-                    TAG,
-                    "Local HEVC decoder failed in ExoPlayer; retrying once with libmpv software decoding at ${resumePositionMs}ms",
-                    error,
-                )
-                onDecoderFailure(resumePositionMs)
+            if (onDecoderFailure != null && error.isDecoderFailure()) {
+                onDecoderFailure()
                 return
             }
             latestOnError.value(runBlocking { error.toDisplayMessage() })
@@ -3100,19 +3070,6 @@ private fun ExoPlayer.restoreTrackSelection(selection: TrackSelectionSnapshot): 
 
     return selectTrackByIndex(selection.trackType, selection.index)
 }
-
-private fun ExoPlayer.hasHevcVideoTrack(): Boolean =
-    currentTracks.groups.any { group ->
-        group.type == C.TRACK_TYPE_VIDEO &&
-            (0 until group.length).any { index ->
-                val format = group.getTrackFormat(index)
-                format.sampleMimeType == MimeTypes.VIDEO_H265 ||
-                    format.codecs?.contains("hvc1", ignoreCase = true) == true ||
-                    format.codecs?.contains("hev1", ignoreCase = true) == true ||
-                    format.codecs?.contains("hevc", ignoreCase = true) == true ||
-                    format.codecs?.contains("h265", ignoreCase = true) == true
-            }
-    }
 
 private fun PlaybackException.isDecoderFailure(): Boolean =
     errorCode in setOf(
