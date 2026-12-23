@@ -58,6 +58,7 @@ import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.TransferListener
 import androidx.media3.decoder.ffmpeg.FfmpegAudioRenderer
+import io.github.anilbeesetti.nextlib.media3ext.ffdecoder.FfmpegLibrary
 import androidx.media3.exoplayer.drm.DrmSessionManagerProvider
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
@@ -816,19 +817,12 @@ private fun ExoPlayerSurface(
         }
 
         fun reportPlayerError(error: PlaybackException) {
-            val selectedHevcVideo = exoPlayer.currentTracks.groups.any { group ->
-                group.type == C.TRACK_TYPE_VIDEO && (0 until group.length).any { index ->
-                    group.isTrackSelected(index) &&
-                        group.getTrackFormat(index).sampleMimeType == MimeTypes.VIDEO_H265
-                }
-            }
+            // Retry decoder failures with the bundled FFmpeg renderer regardless of whether
+            // track selection has populated currentTracks yet. Some containers fail decoder
+            // initialization before ExoPlayer exposes the selected HEVC format here.
             if (
                 error.isDecoderFailure() &&
-                effectiveDecoderPriority != DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER &&
-                (
-                    playerSettings.decoderPriority == DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON ||
-                        selectedHevcVideo
-                    )
+                effectiveDecoderPriority != DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER
             ) {
                 Log.w(
                     TAG,
@@ -3629,23 +3623,31 @@ private class SubtitleOffsetRenderersFactory(
             out,
         )
 
-        if (extensionRendererMode == DefaultRenderersFactory.EXTENSION_RENDERER_MODE_OFF) return
-
-        var extensionRendererIndex = out.size
-        if (extensionRendererMode == DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER) {
-            extensionRendererIndex--
-        }
+        // Keep the bundled renderer registered even when the user's extension setting is OFF.
+        // It stays behind MediaCodec for the first attempt and is promoted on the retry.
+        val extensionRendererIndex =
+            if (extensionRendererMode == DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER) 0
+            else out.size
 
         try {
+            val ffmpegAvailable = FfmpegLibrary.isAvailable()
+            val hevcAvailable = ffmpegAvailable && FfmpegLibrary.supportsFormat(MimeTypes.VIDEO_H265)
             val renderer = io.github.anilbeesetti.nextlib.media3ext.ffdecoder.FfmpegVideoRenderer(
                 allowedVideoJoiningTimeMs,
                 eventHandler,
                 eventListener,
                 DefaultRenderersFactory.MAX_DROPPED_VIDEO_FRAME_COUNT_TO_NOTIFY,
+                minOf(4, Runtime.getRuntime().availableProcessors().coerceAtLeast(2)),
+                4,
+                4,
             )
             out.add(extensionRendererIndex, renderer)
-            Log.i(TAG, "Loaded bundled FFmpeg video renderer.")
+            Log.i(
+                TAG,
+                "Loaded bundled FFmpeg video renderer: libraryAvailable=$ffmpegAvailable hevcAvailable=$hevcAvailable mode=$extensionRendererMode",
+            )
         } catch (e: Exception) {
+            Log.e(TAG, "Unable to initialize bundled FFmpeg video renderer", e)
             throw RuntimeException("Error instantiating bundled FFmpeg video renderer", e)
         }
     }
