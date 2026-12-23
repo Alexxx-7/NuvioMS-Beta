@@ -114,6 +114,11 @@ jobs:
           CACHE_MODE: "folder"
           CACHE_FOLDER: "${{ github.workspace }}/gh-cache"
 
+      - name: Validate upstream mpv-android build inputs
+        run: |
+          test -x mpv-android-source/buildscripts/buildall.sh
+          test -s mpv-android-source/buildscripts/scripts/ffmpeg.sh
+          test -s mpv-android-source/buildscripts/scripts/mbedtls.sh
       - name: Build HEVC-enabled libmpv with upstream build.yml flow
         run: bash "${GITHUB_WORKSPACE}/scripts/build-hevc-libmpv.sh"
         env:
