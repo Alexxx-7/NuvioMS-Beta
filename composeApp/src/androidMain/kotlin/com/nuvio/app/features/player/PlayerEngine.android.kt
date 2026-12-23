@@ -3623,14 +3623,13 @@ private class SubtitleOffsetRenderersFactory(
             out,
         )
 
-        // Keep the bundled renderer registered even when the user's extension setting is OFF.
-        // It stays behind MediaCodec for the first attempt and is promoted on the retry.
-        val extensionRendererIndex =
-            if (extensionRendererMode == DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER) 0
-            else out.size
-
+        // Make the bundled FFmpeg video renderer the primary video decoder.
+        // Register it before MediaCodec so H.264 and HEVC are decoded in-app by default.
+        // MediaCodec remains registered after it as a compatibility fallback for formats
+        // that the bundled FFmpeg build cannot handle.
         try {
             val ffmpegAvailable = FfmpegLibrary.isAvailable()
+            val h264Available = ffmpegAvailable && FfmpegLibrary.supportsFormat(MimeTypes.VIDEO_H264)
             val hevcAvailable = ffmpegAvailable && FfmpegLibrary.supportsFormat(MimeTypes.VIDEO_H265)
             val renderer = io.github.anilbeesetti.nextlib.media3ext.ffdecoder.FfmpegVideoRenderer(
                 allowedVideoJoiningTimeMs,
@@ -3641,10 +3640,10 @@ private class SubtitleOffsetRenderersFactory(
                 4,
                 4,
             )
-            out.add(extensionRendererIndex, renderer)
+            out.add(0, renderer)
             Log.i(
                 TAG,
-                "Loaded bundled FFmpeg video renderer: libraryAvailable=$ffmpegAvailable hevcAvailable=$hevcAvailable mode=$extensionRendererMode",
+                "Loaded primary bundled FFmpeg video renderer: libraryAvailable=$ffmpegAvailable h264Available=$h264Available hevcAvailable=$hevcAvailable",
             )
         } catch (e: Exception) {
             Log.e(TAG, "Unable to initialize bundled FFmpeg video renderer", e)
