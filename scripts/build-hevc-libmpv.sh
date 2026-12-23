@@ -6,8 +6,8 @@ rm -rf "$ROOT"
 git clone --depth 1 --branch library https://github.com/abdallahmehiz/mpv-android.git "$ROOT"
 
 # The upstream build keeps FFmpeg lean. Explicitly enable the HEVC decoder and
-# parser, then fail the build unless FFmpeg's generated configuration confirms
-# both are compiled in.
+# parser, then fail the build unless FFmpeg's generated component configuration
+# confirms both are compiled in.
 python3 - "$ROOT/buildscripts/scripts/ffmpeg.sh" <<'PY'
 from pathlib import Path
 import sys
@@ -22,8 +22,9 @@ if '--enable-decoder=hevc' not in source:
     source = source.replace(needle, replacement, 1)
 
 configure = '../configure "${args[@]}"\n'
-check = configure + '''grep -Eq '^#define CONFIG_HEVC_DECODER 1$' config.h
-grep -Eq '^#define CONFIG_HEVC_PARSER 1$' config.h
+check = configure + '''test -s config_components.h
+grep -Eq '^#define CONFIG_HEVC_DECODER 1$' config_components.h
+grep -Eq '^#define CONFIG_HEVC_PARSER 1$' config_components.h
 '''
 if 'CONFIG_HEVC_DECODER 1' not in source:
     if configure not in source:
@@ -33,9 +34,7 @@ path.write_text(source)
 PY
 
 # mpv upstream has since incorporated the Android-safe Vulkan function lookup
-# in hwdec_vulkan.c. The bundled downstream patch still contains its old hunk
-# for that file, which no longer applies. Keep only the still-needed context.c
-# hunk, and fail clearly if the expected patch layout changes.
+# in hwdec_vulkan.c. Keep only the still-needed context.c patch section.
 python3 - "$ROOT/buildscripts/patches/0001-vulkan-load-vulkan-1.1-functions-via-get_proc_addr.patch" <<'PY'
 from pathlib import Path
 import sys
