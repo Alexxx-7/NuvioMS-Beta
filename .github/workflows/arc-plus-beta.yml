@@ -177,12 +177,13 @@ jobs:
       - name: Verify APK
         run: |
           test -s androidApp/build/outputs/apk/full/benchmark/androidApp-full-benchmark.apk
-          sha256sum androidApp/build/outputs/apk/full/debug/androidApp-full-debug.apk
+          sha256sum androidApp/build/outputs/apk/full/benchmark/androidApp-full-benchmark.apk
+          ls -lh androidApp/build/outputs/apk/full/benchmark/androidApp-full-benchmark.apk
 
       - name: Upload NuvioMS beta APK
         uses: actions/upload-artifact@v7
         with:
           name: nuvioms-beta-optimized-apk
-          path: androidApp/build/outputs/apk/full/debug/androidApp-full-debug.apk
+          path: androidApp/build/outputs/apk/full/benchmark/androidApp-full-benchmark.apk
           if-no-files-found: error
           retention-days: 14
