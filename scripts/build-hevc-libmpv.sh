@@ -5,6 +5,25 @@ ROOT="${RUNNER_TEMP:-/tmp}/mpv-android-hevc"
 rm -rf "$ROOT"
 git clone --depth 1 --branch library https://github.com/abdallahmehiz/mpv-android.git "$ROOT"
 
+# mbedTLS is linked into libmpv.so. Its upstream Android build currently emits
+# non-PIC static objects, which fail at the final AArch64 shared-library link.
+# Export -fPIC for the mbedTLS build so every object in its static archives is
+# valid for inclusion in libmpv.so.
+python3 - "$ROOT/buildscripts/scripts/mbedtls.sh" <<'PY'
+from pathlib import Path
+import sys
+
+path = Path(sys.argv[1])
+source = path.read_text()
+needle = '. ../../include/path.sh\\n'
+replacement = needle + '\\n# Required because mbedTLS static archives are linked into libmpv.so.\\nexport CFLAGS="${CFLAGS:-} -fPIC"\\n'
+if 'export CFLAGS="${CFLAGS:-} -fPIC"' not in source:
+    if needle not in source:
+        raise SystemExit('Could not locate mbedTLS build environment setup')
+    source = source.replace(needle, replacement, 1)
+path.write_text(source)
+PY
+
 # The upstream build keeps FFmpeg lean. Explicitly enable the HEVC decoder and
 # parser, then fail the build unless FFmpeg's generated component configuration
 # confirms both are compiled in.
