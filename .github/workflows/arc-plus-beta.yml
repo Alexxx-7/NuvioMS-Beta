@@ -15,7 +15,7 @@ permissions:
   actions: read
 
 concurrency:
-  group: arc-plus-beta-${{ github.ref }}
+  group: arc-plus-beta-${{ github.ref }}-${{ github.sha }}
   cancel-in-progress: false
 
 jobs:
