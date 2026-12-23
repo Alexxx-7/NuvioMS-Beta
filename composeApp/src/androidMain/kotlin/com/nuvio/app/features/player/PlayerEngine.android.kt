@@ -197,13 +197,13 @@ actual fun PlatformPlayerSurface(
         playbackMediaItemFromUrl(sourceUrl, sanitizePlaybackResponseHeaders(sourceResponseHeaders), normalizeStreamType(streamType))
             .localConfiguration?.mimeType == MimeTypes.APPLICATION_M3U8
     }
-    // Local files respect the user's selected Android playback engine.
+    // Keep the stable Media3/ExoPlayer path as the primary Android playback route.
+    // A persisted Libmpv selection must not redirect every online stream into the native
+    // player surface: a native startup failure there can close the whole app. HEVC support
+    // will be integrated as a codec-specific fallback, not as a replacement for normal playback.
     val isLocalLibraryUri = sourceUrl.startsWith("content://", ignoreCase = true) ||
         sourceUrl.startsWith("file://", ignoreCase = true)
-    val requestedEngine = when {
-        clearKeysNeedExoPlayer -> AndroidPlaybackEngine.ExoPlayer
-        else -> playbackEngine ?: playerSettings.androidPlaybackEngine
-    }
+    val requestedEngine = AndroidPlaybackEngine.ExoPlayer
     val activeEngine by remember(playerSourceKey, requestedEngine) {
         mutableStateOf(requestedEngine.initialAndroidEngine())
     }
