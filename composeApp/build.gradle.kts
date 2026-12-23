@@ -522,7 +522,7 @@ kotlin {
                 implementation(libs.androidx.media3.exoplayer.dash)
                 implementation(libs.androidx.media3.exoplayer.smoothstreaming)
                 implementation(libs.androidx.media3.exoplayer.rtsp)
-                implementation("io.github.anilbeesetti:nextlib-media3ext:1.8.0-0.9.0")
+                implementation("io.github.anilbeesetti:nextlib-media3ext:1.11.1-0.19.0")
                 implementation(libs.androidx.media3.datasource)
                 implementation(libs.androidx.media3.datasource.okhttp)
                 implementation(libs.androidx.media3.decoder)
@@ -531,8 +531,8 @@ kotlin {
                 implementation(libs.androidx.media3.container)
                 implementation(libs.androidx.media3.extractor)
                 implementation("com.google.guava:guava:33.3.1-android")
-                implementation("androidx.media3:media3-database:1.8.0")
-                implementation("androidx.media3:media3-effect:1.8.0")
+                implementation("androidx.media3:media3-database:1.11.1")
+                implementation("androidx.media3:media3-effect:1.11.1")
                 implementation("androidx.annotation:annotation-experimental:1.3.1")
                 // Restore the upstream Maven mpv-android runtime while isolating the playback crash.
                 // Prefer the locally built HEVC-enabled AAR in CI; retain Maven fallback for local builds.
