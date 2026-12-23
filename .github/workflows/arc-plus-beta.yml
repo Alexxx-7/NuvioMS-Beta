@@ -82,6 +82,49 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v6
 
+      - name: Checkout official mpv-android library source
+        uses: actions/checkout@v6
+        with:
+          repository: abdallahmehiz/mpv-android
+          ref: library
+          path: mpv-android-source
+
+      - name: Export upstream CI environment
+        working-directory: mpv-android-source
+        run: buildscripts/include/ci.sh export >> "$GITHUB_ENV"
+
+      - name: Cache upstream native dependencies
+        uses: actions/cache@v6
+        with:
+          path: gh-cache/
+          key: "prefix-${{ hashFiles('mpv-android-source/buildscripts/**.sh') }}"
+          restore-keys: "prefix-"
+          enableCrossOsArchive: true
+
+      - name: Install upstream build packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y autoconf pkg-config libtool ninja-build python3-pip gperf nasm
+          python3 -m pip install --break-system-packages --upgrade "meson>=1.11.0"
+
+      - name: Download SDK and prepare upstream dependency cache
+        working-directory: mpv-android-source
+        run: buildscripts/include/ci.sh install
+        env:
+          CACHE_MODE: "folder"
+          CACHE_FOLDER: "${{ github.workspace }}/gh-cache"
+
+      - name: Validate upstream mpv-android build inputs
+        run: |
+          test -x mpv-android-source/buildscripts/buildall.sh
+          test -s mpv-android-source/buildscripts/scripts/ffmpeg.sh
+          test -s mpv-android-source/buildscripts/scripts/mbedtls.sh
+
+      - name: Build HEVC-enabled libmpv runtime
+        run: bash "${GITHUB_WORKSPACE}/scripts/build-hevc-libmpv.sh"
+        env:
+          NUMBER_OF_PROCESSORS: 4
+
       - name: Prepare runtime properties
         env:
           LOCAL_PROPERTIES_BASE64: ${{ secrets.NUVIO_LOCAL_PROPERTIES_BASE64 }}
