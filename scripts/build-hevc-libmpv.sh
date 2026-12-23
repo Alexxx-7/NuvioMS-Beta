@@ -42,7 +42,7 @@ python3 -m pip install --break-system-packages jsonschema jinja2
 cd "$ROOT"
 export IN_CI=1
 export cores="${NUMBER_OF_PROCESSORS:-4}"
-./buildscripts/download.sh
+(cd buildscripts && ./download.sh)
 ./buildscripts/buildall.sh --arch arm64 mpv-android
 
 chmod +x ./gradlew
