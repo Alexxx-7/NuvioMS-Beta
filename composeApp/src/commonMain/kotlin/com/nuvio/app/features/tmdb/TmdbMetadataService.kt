@@ -780,13 +780,11 @@ object TmdbMetadataService {
         id: String,
         settings: TmdbSettings,
     ): MetaDetails? {
-        val tmdbId = id
-            .takeIf { it.startsWith("tmdb:", ignoreCase = true) }
-            ?.substringAfter(':')
-            ?.substringBefore(':')
-            ?.toIntOrNull()
-            ?: return null
         val tmdbType = normalizeMetaType(type)
+        val tmdbId = TmdbService.ensureTmdbId(
+            videoId = id,
+            mediaType = tmdbType,
+        )?.toIntOrNull() ?: return null
         val enrichment = fetchEnrichment(
             tmdbId = tmdbId.toString(),
             mediaType = tmdbType,
@@ -794,11 +792,41 @@ object TmdbMetadataService {
             settings = settings,
         ) ?: return null
 
+        val episodeMap = if (tmdbType == "tv" && enrichment.numberOfSeasons > 0) {
+            fetchEpisodeEnrichment(
+                tmdbId = tmdbId.toString(),
+                seasonNumbers = (1..enrichment.numberOfSeasons).toList(),
+                language = settings.language,
+            )
+        } else {
+            emptyMap()
+        }
+        val episodes = episodeMap.entries
+            .sortedWith(compareBy({ it.key.first }, { it.key.second }))
+            .map { (key, episode) ->
+                MetaVideo(
+                    id = "tmdb:$tmdbId:s${key.first}:e${key.second}",
+                    title = episode.title ?: "Episode ${key.second}",
+                    released = episode.airDate,
+                    thumbnail = episode.thumbnail,
+                    seasonPoster = episode.seasonPoster,
+                    season = key.first,
+                    episode = key.second,
+                    overview = episode.overview,
+                    runtime = episode.runtimeMinutes,
+                )
+            }
+        val seasonPosters = episodeMap.entries.mapNotNull { (key, episode) ->
+            episode.seasonPoster?.let { key.first to it }
+        }.toMap()
+
         return buildStandaloneMeta(
             type = type,
             id = id,
             tmdbId = tmdbId,
             enrichment = enrichment,
+            videos = episodes,
+            seasonPosters = seasonPosters,
         )
     }
 
@@ -807,6 +835,8 @@ object TmdbMetadataService {
         id: String,
         tmdbId: Int,
         enrichment: TmdbEnrichment,
+        videos: List<MetaVideo> = emptyList(),
+        seasonPosters: Map<Int, String> = emptyMap(),
     ): MetaDetails =
         MetaDetails(
             id = id,
@@ -835,6 +865,8 @@ object TmdbMetadataService {
             collectionName = enrichment.collectionName,
             collectionItems = enrichment.collectionItems,
             trailers = enrichment.trailers,
+            videos = videos,
+            seasonPosters = seasonPosters,
         )
 
     internal fun applyEnrichment(
@@ -1117,6 +1149,7 @@ object TmdbMetadataService {
             },
             moreLikeThis = response.fourth.moreLikeThis,
             trailers = response.fourth.trailers,
+            numberOfSeasons = details.numberOfSeasons ?: 0,
         )
 
         if (!enrichment.hasContent()) return@withContext null
@@ -1542,6 +1575,7 @@ internal data class TmdbEnrichment(
     val collectionItems: List<MetaPreview> = emptyList(),
     val moreLikeThis: List<MetaPreview> = emptyList(),
     val trailers: List<MetaTrailer> = emptyList(),
+    val numberOfSeasons: Int = 0,
 ) {
     fun hasContent(): Boolean =
         localizedTitle != null ||

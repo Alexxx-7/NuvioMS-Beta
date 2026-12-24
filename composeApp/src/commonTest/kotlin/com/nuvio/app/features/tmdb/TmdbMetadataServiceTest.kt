@@ -54,6 +54,52 @@ class TmdbMetadataServiceTest {
     }
 
     @Test
+    fun `buildStandaloneMeta keeps TMDB series seasons and episodes`() {
+        val enrichment = TmdbEnrichment(
+            localizedTitle = "Standalone Series",
+            description = "Description",
+            genres = emptyList(),
+            backdrop = null,
+            logo = null,
+            poster = "poster",
+            people = emptyList(),
+            director = emptyList(),
+            writer = emptyList(),
+            releaseInfo = "2024-01-01",
+            rating = 8.1,
+            runtimeMinutes = 50,
+            ageRating = null,
+            status = "Returning Series",
+            countries = emptyList(),
+            language = "en",
+            productionCompanies = emptyList(),
+            networks = emptyList(),
+        )
+        val episode = MetaVideo(
+            id = "tmdb:456:s1:e1",
+            title = "Pilot",
+            released = "2024-01-01",
+            season = 1,
+            episode = 1,
+            overview = "Episode overview",
+            runtime = 52,
+        )
+
+        val result = TmdbMetadataService.buildStandaloneMeta(
+            type = "series",
+            id = "tmdb:456",
+            tmdbId = 456,
+            enrichment = enrichment,
+            videos = listOf(episode),
+            seasonPosters = mapOf(1 to "season-poster"),
+        )
+
+        assertEquals(listOf(episode), result.videos)
+        assertEquals(mapOf(1 to "season-poster"), result.seasonPosters)
+        assertEquals(listOf(1 to 1), result.videos.map { it.season!! to it.episode!! })
+    }
+
+    @Test
     fun `applyEnrichment replaces enabled metadata groups`() {
         val base = MetaDetails(
             id = "tt1234567",
