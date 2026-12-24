@@ -9,6 +9,8 @@ import com.nuvio.app.features.addons.fetchAddonResponseText
 import com.nuvio.app.core.poster.withCustomPosterUrls
 import com.nuvio.app.features.addons.supportsResource
 import com.nuvio.app.features.home.HomeCatalogSettingsRepository
+import com.nuvio.app.features.home.OfflineMetadataCache
+import com.nuvio.app.features.home.StoredMetaDetailsEntry
 import com.nuvio.app.features.home.filterReleasedItems
 import com.nuvio.app.features.mdblist.MdbListMetadataService
 import com.nuvio.app.features.mdblist.MdbListSettingsRepository
@@ -58,6 +60,15 @@ object MetaDetailsRepository {
     fun load(type: String, id: String) {
         log.d { "load() called — type=$type id=$id" }
         val requestKey = "$type:$id"
+        if (requestKey !in cachedMetaByRequestKey) {
+            OfflineMetadataCache.loadDetails(requestKey)?.let { stored ->
+                cachedMetaByRequestKey[requestKey] = CachedMetaEntry(
+                    baseMeta = stored.baseMeta,
+                    metaScreenMeta = stored.metaScreenMeta,
+                    metaScreenSettingsFingerprint = stored.metaScreenSettingsFingerprint,
+                )
+            }
+        }
         ServerItemRef.parse(id)?.let { ref ->
             loadServerMeta(requestKey, ref)
             return
@@ -193,7 +204,15 @@ object MetaDetailsRepository {
         if (currentMeta != null) return currentMeta
 
         val metaScreenSettingsFingerprint = buildMetaScreenSettingsFingerprint(MdbListSettingsRepository.snapshot())
-        val cachedEntry = cachedMetaByRequestKey[requestKey] ?: return null
+        val cachedEntry = cachedMetaByRequestKey[requestKey]
+            ?: OfflineMetadataCache.loadDetails(requestKey)?.let { stored ->
+                CachedMetaEntry(
+                    baseMeta = stored.baseMeta,
+                    metaScreenMeta = stored.metaScreenMeta,
+                    metaScreenSettingsFingerprint = stored.metaScreenSettingsFingerprint,
+                ).also { cachedMetaByRequestKey[requestKey] = it }
+            }
+            ?: return null
         val cachedMeta = cachedEntry.metaScreenMeta
             ?.takeIf { cachedEntry.metaScreenSettingsFingerprint == metaScreenSettingsFingerprint }
             ?: cachedEntry.baseMeta
@@ -208,6 +227,15 @@ object MetaDetailsRepository {
 
     suspend fun fetch(type: String, id: String, cacheResult: Boolean = true): MetaDetails? {
         val requestKey = "$type:$id"
+        if (requestKey !in cachedMetaByRequestKey) {
+            OfflineMetadataCache.loadDetails(requestKey)?.let { stored ->
+                cachedMetaByRequestKey[requestKey] = CachedMetaEntry(
+                    baseMeta = stored.baseMeta,
+                    metaScreenMeta = stored.metaScreenMeta,
+                    metaScreenSettingsFingerprint = stored.metaScreenSettingsFingerprint,
+                )
+            }
+        }
         cachedMetaByRequestKey[requestKey]?.let { return it.baseMeta }
         ServerItemRef.parse(id)?.let { ref ->
             return runCatching { ServerCatalog.details(ref).meta }
@@ -228,6 +256,7 @@ object MetaDetailsRepository {
         return (meta ?: tryFetchTmdbFallbackMeta(type = type, id = id))?.also { result ->
             if (cacheResult) {
                 cachedMetaByRequestKey[requestKey] = CachedMetaEntry(baseMeta = result)
+                persistMeta(requestKey, cachedMetaByRequestKey.getValue(requestKey))
             }
         }
     }
@@ -247,6 +276,7 @@ object MetaDetailsRepository {
                     val meta = details.meta
                     ServerUserStateProjection.apply(details)
                     cachedMetaByRequestKey[requestKey] = CachedMetaEntry(baseMeta = meta)
+                    persistMeta(requestKey, cachedMetaByRequestKey.getValue(requestKey))
                     _uiState.value = MetaDetailsUiState(meta = meta)
                 },
                 onFailure = { error ->
@@ -261,6 +291,18 @@ object MetaDetailsRepository {
                 },
             )
         }
+    }
+
+
+    private fun persistMeta(requestKey: String, entry: CachedMetaEntry) {
+        OfflineMetadataCache.saveDetails(
+            requestKey,
+            StoredMetaDetailsEntry(
+                baseMeta = entry.baseMeta,
+                metaScreenMeta = entry.metaScreenMeta,
+                metaScreenSettingsFingerprint = entry.metaScreenSettingsFingerprint,
+            ),
+        )
     }
 
     private const val FETCH_TIMEOUT_MS = 5_000L
@@ -381,6 +423,7 @@ object MetaDetailsRepository {
     ) {
         val cachedEntry = CachedMetaEntry(baseMeta = meta)
         cachedMetaByRequestKey[requestKey] = cachedEntry
+        persistMeta(requestKey, cachedEntry)
 
         if (!shouldEnrichForMetaScreen(meta, fallbackItemId, mdbListSettings)) {
             _uiState.value = MetaDetailsUiState(meta = meta.withUnreleasedFilter())
@@ -406,6 +449,7 @@ object MetaDetailsRepository {
             metaScreenMeta = enrichedMeta,
             metaScreenSettingsFingerprint = metaScreenSettingsFingerprint,
         )
+        persistMeta(requestKey, cachedMetaByRequestKey.getValue(requestKey))
         _uiState.value = MetaDetailsUiState(meta = enrichedMeta.withUnreleasedFilter())
         activeRequestKey = requestKey
     }
@@ -441,6 +485,7 @@ object MetaDetailsRepository {
                 metaScreenMeta = enrichedMeta,
                 metaScreenSettingsFingerprint = settingsFingerprint,
             )
+        cachedMetaByRequestKey[requestKey]?.let { persistMeta(requestKey, it) }
 
         return enrichedMeta
     }
