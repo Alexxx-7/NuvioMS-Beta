@@ -94,6 +94,32 @@ internal fun PlayerScreenRuntime.persistAddonSubtitlePreference(subtitle: AddonS
             subtitleIsForced = null,
         )
     }
+
+    // Keep the selected OpenSubtitles/add-on file in filesDir, not cacheDir,
+    // so the selected subtitle remains usable when the app is reopened offline.
+    if (subtitle.url.startsWith("https://", ignoreCase = true) ||
+        subtitle.url.startsWith("http://", ignoreCase = true)
+    ) {
+        scope.launch {
+            val cached = runCatching {
+                SubtitleCacheProvider.cacheForExternalPlayer(
+                    listOf(
+                        SubtitleInput(
+                            url = subtitle.url,
+                            name = subtitle.display,
+                            lang = subtitle.language,
+                        ),
+                    ),
+                )?.firstOrNull()
+            }.getOrNull() ?: return@launch
+
+            if (cached.url == subtitle.url) return@launch
+            updateTrackPreference { current ->
+                if (current.addonSubtitleId != subtitle.id) current
+                else current.copy(addonSubtitleUrl = cached.url)
+            }
+        }
+    }
 }
 
 internal fun PlayerScreenRuntime.restorePersistedTrackPreferenceIfNeeded(): Boolean {
@@ -141,6 +167,17 @@ internal fun PlayerScreenRuntime.restorePersistedTrackPreferenceIfNeeded(): Bool
                 if (fetchKey != null && autoFetchedAddonSubtitlesForKey != fetchKey) return false
 
                 val subtitle = findPersistedAddonSubtitle(addonSubtitles, preference)
+                    ?: preference.addonSubtitleUrl
+                        ?.takeIf { it.isLocalSubtitleUri() }
+                        ?.let { localUrl ->
+                            AddonSubtitle(
+                                id = preference.addonSubtitleId ?: localUrl,
+                                url = localUrl,
+                                language = preference.subtitleLanguage ?: "unknown",
+                                display = preference.subtitleName ?: preference.subtitleLanguage ?: "Subtitle",
+                                addonName = preference.addonSubtitleAddonName,
+                            )
+                        }
                 val canRestoreWhileLoading = subtitle != null && (
                     subtitle.url == preference.addonSubtitleUrl ||
                         preference.addonSubtitleAddonName.isNullOrBlank() ||
@@ -151,7 +188,9 @@ internal fun PlayerScreenRuntime.restorePersistedTrackPreferenceIfNeeded(): Bool
                     selectedAddonSubtitleId = subtitle.selectionKey
                     selectedSubtitleIndex = -1
                     useCustomSubtitles = true
-                    if (!maybeAutoSyncRestoredSubtitleAtStart(subtitle.url)) { // AutoSync hook
+                    if (subtitle.url.isLocalSubtitleUri() ||
+                        !maybeAutoSyncRestoredSubtitleAtStart(subtitle.url)
+                    ) { // AutoSync hook
                         playerController?.setSubtitleUri(subtitle.url)
                     }
                     preferredSubtitleSelectionApplied = true
