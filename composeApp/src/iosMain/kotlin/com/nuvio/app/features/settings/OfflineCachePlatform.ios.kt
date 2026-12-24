@@ -1,6 +1,6 @@
 package com.nuvio.app.features.settings
 
-actual object OfflineCachePlatform {
+internal actual object OfflineCachePlatform {
     actual suspend fun clearArtworkCache() = Unit
     actual suspend fun clearSubtitleCache() = Unit
 }
