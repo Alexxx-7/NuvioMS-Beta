@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import com.nuvio.app.core.i18n.localizedMediaTypeLabel
 import com.nuvio.app.core.poster.withCustomPosterUrl
 import com.nuvio.app.core.ui.NuvioDropdownChip
+import com.nuvio.app.core.ui.PosterCardStyleUiState
 import com.nuvio.app.core.ui.NuvioDropdownOption
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.home.components.PosterGridRow
@@ -186,6 +187,7 @@ internal fun LazyListScope.libraryVerticalContent(
     watchedKeys: Set<String>,
     fullyWatchedSeriesKeys: Set<String>,
     posterPattern: String,
+    posterCardStyle: PosterCardStyleUiState,
     onPosterClick: ((LibraryItem) -> Unit)?,
     onPosterLongClick: ((LibraryItem, LibrarySection) -> Unit)?,
 ) {
@@ -207,6 +209,7 @@ internal fun LazyListScope.libraryVerticalContent(
             PosterGridRow(
                 items = resolvedItems,
                 columns = columns,
+                styleOverride = posterCardStyle,
                 modifier = libraryContentTransitionModifier()
                     .padding(horizontal = 16.dp),
                 watchedKeys = watchedKeys,
@@ -224,13 +227,17 @@ internal fun LazyListScope.libraryVerticalContent(
     }
 }
 
-internal fun LazyListScope.libraryVerticalSkeletonItems(columns: Int) {
+internal fun LazyListScope.libraryVerticalSkeletonItems(
+    columns: Int,
+    posterCardStyle: PosterCardStyleUiState,
+) {
     items(
         count = 2,
         key = { index -> "library-vertical-skeleton:$index" },
     ) {
         PosterGridSkeletonRow(
             columns = columns,
+            styleOverride = posterCardStyle,
             modifier = libraryContentTransitionModifier()
                 .padding(horizontal = 16.dp),
         )
