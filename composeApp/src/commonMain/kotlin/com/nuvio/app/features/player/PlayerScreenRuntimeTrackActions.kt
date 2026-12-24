@@ -192,6 +192,13 @@ internal fun PlayerScreenRuntime.restorePersistedTrackPreferenceIfNeeded(): Bool
                     )
                 if (isLoadingAddonSubtitles && !canRestoreWhileLoading) return false
                 if (subtitle != null) {
+                    // Retry persistence for selections created by older builds where the
+                    // FileProvider did not expose filesDir/subtitles and caching silently failed.
+                    if (!subtitle.url.isLocalSubtitleUri() &&
+                        (subtitle.url.startsWith("https://", true) || subtitle.url.startsWith("http://", true))
+                    ) {
+                        persistAddonSubtitlePreference(subtitle)
+                    }
                     // Keep the cached selection in the add-on list so it remains visible
                     // in the subtitle picker while offline, not merely active in playback.
                     if (subtitle.url.isLocalSubtitleUri()) {
