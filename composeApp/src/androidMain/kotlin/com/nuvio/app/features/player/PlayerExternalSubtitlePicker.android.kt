@@ -31,8 +31,9 @@ internal actual fun PlayerExternalSubtitlePicker(
         if (extension !in setOf("srt", "ass", "ssa", "vtt", "ttml", "dfxp", "smi", "sub")) return@rememberLauncherForActivityResult
         scope.launch {
             val persistentUri = SubtitleFileCache.cacheExternalSubtitle(uri, name)
+                ?: return@launch
             onSubtitlePicked(
-                StreamSubtitle(url = persistentUri?.toString() ?: uri.toString(), language = "und", name = name),
+                StreamSubtitle(url = persistentUri.toString(), language = "und", name = name),
             )
         }
     }
