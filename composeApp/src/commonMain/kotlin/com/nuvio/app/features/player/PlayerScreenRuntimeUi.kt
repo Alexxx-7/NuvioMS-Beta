@@ -59,6 +59,21 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
     val runtime = this
     val requestExternalSubtitle = PlayerExternalSubtitlePicker { subtitle ->
         externalSubtitles = (externalSubtitles.filterNot { it.url == subtitle.url } + subtitle)
+        val selected = AddonSubtitle(
+            id = subtitle.url,
+            url = subtitle.url,
+            language = subtitle.language,
+            display = subtitle.name,
+            addonName = "Local file",
+        )
+        addonSubtitles = (addonSubtitles.filterNot { it.url == selected.url } + selected)
+        selectedAddonSubtitleId = selected.selectionKey
+        selectedSubtitleIndex = -1
+        useCustomSubtitles = true
+        preferredSubtitleSelectionApplied = true
+        isUserExplicitSubtitleSelection = true
+        persistAddonSubtitlePreference(selected)
+        playerController?.setSubtitleUri(selected.url)
     }
     val isInPip = rememberIsInPictureInPicture()
     val displayedPositionMs = scrubbingPositionMs ?: playbackSnapshot.positionMs
@@ -672,6 +687,21 @@ private fun PlayerScreenRuntime.RenderPlayerModals(displayedPositionMs: Long) {
     )
     val requestExternalSubtitle = PlayerExternalSubtitlePicker { subtitle ->
         externalSubtitles = (externalSubtitles.filterNot { it.url == subtitle.url } + subtitle)
+        val selected = AddonSubtitle(
+            id = subtitle.url,
+            url = subtitle.url,
+            language = subtitle.language,
+            display = subtitle.name,
+            addonName = "Local file",
+        )
+        addonSubtitles = (addonSubtitles.filterNot { it.url == selected.url } + selected)
+        selectedAddonSubtitleId = selected.selectionKey
+        selectedSubtitleIndex = -1
+        useCustomSubtitles = true
+        preferredSubtitleSelectionApplied = true
+        isUserExplicitSubtitleSelection = true
+        persistAddonSubtitlePreference(selected)
+        playerController?.setSubtitleUri(selected.url)
     }
     PlayerScreenModalHosts(
         pendingP2pSwitch = pendingP2pSwitch,
