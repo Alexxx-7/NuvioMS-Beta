@@ -58,7 +58,30 @@ object HomeRepository {
         val requests = definitions ?: buildHomeCatalogDefinitions(activeAddons)
         currentDefinitions = requests
         val requestCacheKeys = requests.mapTo(mutableSetOf(), HomeCatalogDefinition::cacheKey)
-        cachedSections = cachedSections.filterKeys(requestCacheKeys::contains)
+        val persistedHomeSections = OfflineMetadataCache.loadHomeSections()
+        val restoredSections = requests.mapNotNull { definition ->
+            val stored = persistedHomeSections[definition.cacheKey] ?: return@mapNotNull null
+            val target = definition.serverConnectionId?.let { connectionId ->
+                CatalogTarget.Server(connectionId, definition.catalogId, definition.type)
+            } ?: CatalogTarget.Addon(
+                manifestUrl = definition.manifestUrl,
+                contentType = definition.type,
+                catalogId = definition.catalogId,
+                genre = definition.genre,
+                supportsPagination = definition.supportsPagination,
+            )
+            definition.cacheKey to HomeCatalogSection(
+                key = definition.key,
+                title = definition.defaultTitle,
+                subtitle = definition.addonName,
+                addonName = definition.addonName,
+                target = target,
+                items = stored.items,
+                availableItemCount = stored.availableItemCount,
+                hasMore = stored.hasMore,
+            )
+        }.toMap()
+        cachedSections = restoredSections + cachedSections.filterKeys(requestCacheKeys::contains)
         val requestKey = requests.joinToString(separator = "|", transform = HomeCatalogDefinition::cacheKey)
         currentRequestKey = requestKey
 
@@ -131,6 +154,15 @@ object HomeRepository {
                 batch.mapTo(attemptedKeys, HomeCatalogDefinition::cacheKey)
                 val heroSourcesResolved = attemptedKeys.containsAll(heroSourceKeys)
                 cachedSections = loadedSections.toMap()
+                OfflineMetadataCache.saveHomeSections(
+                    cachedSections.mapValues { (_, section) ->
+                        StoredHomeCatalogItems(
+                            items = section.items,
+                            availableItemCount = section.availableItemCount,
+                            hasMore = section.hasMore,
+                        )
+                    },
+                )
                 lastErrorMessage = firstErrorMessage
                 if (
                     batchIndex == 0 ||
@@ -150,6 +182,15 @@ object HomeRepository {
             if (activeRequestKey != requestKey) return@launch
 
             cachedSections = loadedSections.toMap()
+            OfflineMetadataCache.saveHomeSections(
+                cachedSections.mapValues { (_, section) ->
+                    StoredHomeCatalogItems(
+                        items = section.items,
+                        availableItemCount = section.availableItemCount,
+                        hasMore = section.hasMore,
+                    )
+                },
+            )
             lastErrorMessage = firstErrorMessage
             activeRequestKey = null
             publishCurrentState(
