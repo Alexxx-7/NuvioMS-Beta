@@ -2526,4 +2526,16 @@
     <string name="subtitle_reset_appearance">إعادة ضبط المظهر</string>
     <string name="player_android_libmpv_output_gpu_next_desc">عارض libmpv حديث بمعالجة ذات جودة أعلى.</string>
     <string name="player_android_libmpv_output_gpu_desc">عارض توافق للأجهزة التي تواجه مشكلات مع GPU next.</string>
+
+    <string name="settings_advanced_clear_artwork_cache">مسح كاش الصور والتفاصيل</string>
+    <string name="settings_advanced_clear_artwork_cache_description">حذف البوسترات والخلفيات والشعارات وبيانات التفاصيل المحفوظة مؤقتًا. ستظل العناصر المطابقة في مكتبتك.</string>
+    <string name="settings_advanced_clear_artwork_cache_done">تم مسح كاش الصور والتفاصيل</string>
+    <string name="settings_advanced_clear_artwork_cache_confirm">سيتم حذف البوسترات وخلفيات التشغيل وصور Art Font ونسخ كتالوج الصفحة الرئيسية وبيانات التفاصيل المخزنة. لن تتأثر ملفات الفيديو أو عناصر Matched أو مكتبة Saved.</string>
+    <string name="settings_advanced_clear_subtitle_cache">مسح كاش الترجمات</string>
+    <string name="settings_advanced_clear_subtitle_cache_description">حذف ملفات الترجمات الخارجية المحفوظة محليًا للتشغيل بدون إنترنت.</string>
+    <string name="settings_advanced_clear_subtitle_cache_done">تم مسح كاش الترجمات</string>
+    <string name="settings_advanced_clear_subtitle_cache_confirm">سيتم حذف ملفات الترجمات المخزنة محليًا، بما فيها ترجمات OpenSubtitles وAdd-ons. لن تتأثر ملفات الفيديو أو تفضيلات الترجمة.</string>
+    <string name="settings_cache_clear_title">مسح الكاش؟</string>
+    <string name="settings_cache_clear_cancel">إلغاء</string>
+    <string name="settings_cache_clear_confirm">مسح الكاش</string>
 </resources>
