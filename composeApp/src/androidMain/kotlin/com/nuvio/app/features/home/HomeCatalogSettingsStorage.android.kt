@@ -32,4 +32,7 @@ actual object HomeCatalogSettingsStorage {
             ?.putString(ProfileScopedKey.of("offline_metadata_v1_$key"), payload)
             ?.apply()
     }
+    actual fun clearOfflinePayload(key: String) {
+        preferences?.edit()?.remove(ProfileScopedKey.of("offline_metadata_v1_$key"))?.apply()
+    }
 }
