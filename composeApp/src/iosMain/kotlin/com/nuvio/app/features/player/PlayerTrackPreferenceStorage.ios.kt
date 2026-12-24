@@ -64,6 +64,8 @@ internal actual object PlayerTrackPreferenceStorage {
         saveOptionalBoolean(subtitleIsForcedKey, id, preference.subtitleIsForced)
     }
 
+    actual fun clearCachedAddonSubtitleSelections() = Unit
+
     actual fun loadSubtitleDelayMs(videoId: String): Int? {
         val id = videoId.normalizedStorageId() ?: return null
         val defaults = NSUserDefaults.standardUserDefaults
