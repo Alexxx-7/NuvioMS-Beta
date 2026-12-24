@@ -60,7 +60,7 @@ object HomeRepository {
         val requestCacheKeys = requests.mapTo(mutableSetOf(), HomeCatalogDefinition::cacheKey)
         val persistedHomeSections = OfflineMetadataCache.loadHomeSections()
         val restoredSections = requests.mapNotNull { definition ->
-            val stored = persistedHomeSections[definition.cacheKey] ?: return@mapNotNull null
+            val stored = persistedHomeSections[definition.key] ?: return@mapNotNull null
             val target = definition.serverConnectionId?.let { connectionId ->
                 CatalogTarget.Server(connectionId, definition.catalogId, definition.type)
             } ?: CatalogTarget.Addon(
@@ -155,8 +155,8 @@ object HomeRepository {
                 val heroSourcesResolved = attemptedKeys.containsAll(heroSourceKeys)
                 cachedSections = loadedSections.toMap()
                 OfflineMetadataCache.saveHomeSections(
-                    cachedSections.mapValues { (_, section) ->
-                        StoredHomeCatalogItems(
+                    cachedSections.values.associate { section ->
+                        section.key to StoredHomeCatalogItems(
                             items = section.items,
                             availableItemCount = section.availableItemCount,
                             hasMore = section.hasMore,
@@ -183,8 +183,8 @@ object HomeRepository {
 
             cachedSections = loadedSections.toMap()
             OfflineMetadataCache.saveHomeSections(
-                cachedSections.mapValues { (_, section) ->
-                    StoredHomeCatalogItems(
+                cachedSections.values.associate { section ->
+                    section.key to StoredHomeCatalogItems(
                         items = section.items,
                         availableItemCount = section.availableItemCount,
                         hasMore = section.hasMore,
