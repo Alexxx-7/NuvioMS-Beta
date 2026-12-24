@@ -7,6 +7,9 @@
         name="nuvio_subtitles"
         path="subtitles/" />
     <files-path
+        name="nuvio_subtitles_persistent"
+        path="subtitles/" />
+    <files-path
         name="nuvio_downloads"
         path="downloads/" />
 </paths>
