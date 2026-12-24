@@ -219,6 +219,10 @@ object MetaDetailsRepository {
         return cachedMeta.withUnreleasedFilter()
     }
 
+    fun clearCachedDetails() {
+        cachedMetaByRequestKey.clear()
+    }
+
     fun clear() {
         activeRequestKey = null
         cachedMetaByRequestKey.clear()
