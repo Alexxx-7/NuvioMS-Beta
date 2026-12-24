@@ -137,6 +137,7 @@ import com.nuvio.app.features.mdblist.MdbListSettingsRepository
 import com.nuvio.app.features.library.LibraryRepository
 import com.nuvio.app.features.library.LocalMediaEntry
 import com.nuvio.app.features.library.LocalMediaPlatform
+import com.nuvio.app.features.library.completedDownloadLocalMediaEntries
 import com.nuvio.app.features.library.hasLocalPlayableMatch
 import com.nuvio.app.features.library.PendingTrackingMembershipRemoval
 import com.nuvio.app.features.library.TrackingMembershipRemovalConfirmationHost
@@ -232,7 +233,10 @@ fun MetaDetailsScreen(
         ?: MetaDetailsRepository.peek(type, id)
     var localMediaEntries by remember(type, id) { mutableStateOf<List<LocalMediaEntry>>(emptyList()) }
     LaunchedEffect(type, id) {
-        localMediaEntries = LocalMediaPlatform.scanSavedFolder()?.entries.orEmpty()
+        localMediaEntries = (
+            LocalMediaPlatform.scanSavedFolder()?.entries.orEmpty() +
+                completedDownloadLocalMediaEntries()
+            ).distinctBy { it.uri }
     }
     val metaScreenSettingsUiState by remember {
         MetaScreenSettingsRepository.ensureLoaded()

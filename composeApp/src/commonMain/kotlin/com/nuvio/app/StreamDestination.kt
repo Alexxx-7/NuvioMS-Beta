@@ -29,6 +29,7 @@ import com.nuvio.app.features.debrid.toastMessage
 import com.nuvio.app.features.details.MetaDetailsRepository
 import com.nuvio.app.features.library.LocalMediaEntry
 import com.nuvio.app.features.library.LocalMediaPlatform
+import com.nuvio.app.features.library.completedDownloadLocalMediaEntries
 import com.nuvio.app.features.library.normalizePlayableSeriesTitle
 import com.nuvio.app.features.p2p.P2pConsentDialog
 import com.nuvio.app.features.p2p.P2pSettingsRepository
@@ -126,7 +127,10 @@ internal fun StreamDestination(
         localMediaEntry = null
         val targetTitle = normalizePlayableSeriesTitle(launch.title)
         if (targetTitle.isBlank()) return@LaunchedEffect
-        val entries = LocalMediaPlatform.scanSavedFolder()?.entries.orEmpty()
+        val entries = (
+            LocalMediaPlatform.scanSavedFolder()?.entries.orEmpty() +
+                completedDownloadLocalMediaEntries()
+            ).distinctBy { it.uri }
         localMediaEntry = entries.firstOrNull { entry ->
             val hint = entry.hint ?: return@firstOrNull false
             val titleMatches = normalizePlayableSeriesTitle(hint.title) == targetTitle
