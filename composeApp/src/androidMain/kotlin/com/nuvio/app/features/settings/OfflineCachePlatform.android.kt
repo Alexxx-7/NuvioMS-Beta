@@ -16,6 +16,7 @@ actual object OfflineCachePlatform {
     actual suspend fun clearArtworkCache() = withContext(Dispatchers.IO) {
         val context = appContext ?: return@withContext
         File(context.filesDir, "nuvio_artwork_cache").deleteRecursively()
+        Unit
     }
 
     actual suspend fun clearSubtitleCache() = withContext(Dispatchers.IO) {
