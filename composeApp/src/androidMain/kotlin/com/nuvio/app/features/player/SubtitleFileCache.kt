@@ -35,7 +35,7 @@ object SubtitleFileCache {
     }
 
     private val cacheDir: File?
-        get() = appContext?.let { File(it.cacheDir, SUBTITLE_CACHE_DIR).also { dir -> dir.mkdirs() } }
+        get() = appContext?.let { File(it.filesDir, SUBTITLE_CACHE_DIR).also { dir -> dir.mkdirs() } }
 
     /**
      * Downloads subtitle files and returns updated [SubtitleInput] list with
@@ -47,9 +47,6 @@ object SubtitleFileCache {
     suspend fun cacheSubtitles(subtitles: List<SubtitleInput>): List<SubtitleInput>? {
         if (subtitles.isEmpty()) return null
         val context = appContext ?: return null
-
-        // Clean old cached subtitles before downloading new ones
-        clearCache()
 
         val cached = subtitles.mapNotNull { input ->
             try {
@@ -76,10 +73,22 @@ object SubtitleFileCache {
         withContext(Dispatchers.IO) {
             val dir = cacheDir ?: return@withContext null
             val extension = guessExtension(input.url)
-            val filename = sanitizeFilename("${input.lang}_${input.name}.$extension")
+            val sourceKey = java.security.MessageDigest.getInstance("SHA-256")
+                .digest(input.url.toByteArray(Charsets.UTF_8))
+                .take(6)
+                .joinToString("") { byte -> "%02x".format(byte) }
+            val filename = sanitizeFilename("${input.lang}_${input.name}_$sourceKey.$extension")
             val file = File(dir, filename)
 
             try {
+                // Keep previously cached subtitles across playback sessions and app restarts.
+                if (file.isFile && file.length() > 0L) {
+                    return@withContext FileProvider.getUriForFile(
+                        context,
+                        "${context.packageName}.fileprovider",
+                        file
+                    )
+                }
                 if (input.url.startsWith("file:")) {
                     File(URI(input.url)).copyTo(file, overwrite = true)
                     return@withContext FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
