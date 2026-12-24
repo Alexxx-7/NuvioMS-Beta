@@ -4,6 +4,7 @@ import android.app.Application
 import android.os.Build
 import coil3.ImageLoader
 import coil3.disk.DiskCache
+import okio.Path.Companion.toPath
 import coil3.SingletonImageLoader
 import coil3.gif.AnimatedImageDecoder
 import coil3.gif.GifDecoder
@@ -34,7 +35,7 @@ class NuvioApplication : Application(), SingletonImageLoader.Factory {
             // Keep artwork outside cacheDir so Android's Clear cache action does not erase offline posters.
             .diskCache {
                 DiskCache.Builder()
-                    .directory(context.filesDir.toPath().resolve("nuvio_artwork_cache"))
+                    .directory((context.filesDir.absolutePath + "/nuvio_artwork_cache").toPath())
                     .maxSizeBytes(256L * 1024L * 1024L)
                     .build()
             }
