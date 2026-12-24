@@ -87,6 +87,27 @@ class PlayerSubtitleRestoreTest {
     }
 
     @Test
+    fun cachedAddonSubtitleIsRestoredAndVisibleWithoutAddonFetch() {
+        runtime().persistAddonSubtitlePreference(
+            episodeOneSubtitle.copy(
+                url = "content://com.nuvio.fileprovider/subtitles/episode-1.srt",
+            ),
+        )
+        val reopened = runtime()
+        reopened.addonSubtitles = emptyList()
+        val controller = RecordingController()
+        reopened.playerController = controller
+        reopened.playerControllerSourceUrl = reopened.activeSourceUrl
+
+        reopened.refreshTracks()
+
+        val cachedUrl = "content://com.nuvio.fileprovider/subtitles/episode-1.srt"
+        assertEquals(listOf(cachedUrl), controller.subtitleUrls)
+        assertEquals(listOf(cachedUrl), reopened.visibleAddonSubtitles.map { it.url })
+        assertTrue(reopened.isUserExplicitSubtitleSelection)
+    }
+
+    @Test
     fun restoreSelectsTheSavedProviderAsSoonAsItsSubtitlesArrive() {
         val runtime = runtime()
         runtime.persistAddonSubtitlePreference(episodeOneSubtitle)
