@@ -46,6 +46,7 @@ fun HomePosterCard(
         bottomLeftText = if (isLandscapeMode && showLandscapeOverlay && effectiveLandscapePoster.isNullOrBlank() && item.logo.isNullOrBlank() && !posterCardStyle.hideLabelsEnabled) item.name else null,
         isWatched = isWatched,
         isInLibrary = isInLibrary ?: LocalLibraryMembershipLookup.current.contains(item.id, item.type),
+        styleOverride = posterCardStyle,
         onClick = onClick,
         onLongClick = onLongClick,
     )
