@@ -34,7 +34,7 @@ class NuvioApplication : Application(), SingletonImageLoader.Factory {
             // Keep artwork outside cacheDir so Android's Clear cache action does not erase offline posters.
             .diskCache {
                 DiskCache.Builder()
-                    .directory(context.filesDir.resolve("nuvio_artwork_cache"))
+                    .directory(context.filesDir.toPath().resolve("nuvio_artwork_cache"))
                     .maxSizeBytes(256L * 1024L * 1024L)
                     .build()
             }
