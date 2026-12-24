@@ -1,6 +1,8 @@
 package com.nuvio.app.features.settings
 
-import com.nuvio.app.features.home.HomeCatalogSettingsStorage
+import com.nuvio.app.features.home.HomeRepository
+import com.nuvio.app.features.home.OfflineMetadataCache
+import com.nuvio.app.features.details.MetaDetailsRepository
 
 /**
  * Explicit controls for disposable offline artwork/details and downloaded subtitle files.
@@ -8,9 +10,11 @@ import com.nuvio.app.features.home.HomeCatalogSettingsStorage
  */
 internal object OfflineCacheManager {
     suspend fun clearArtworkAndMetadata() {
-        HomeCatalogSettingsStorage.clearOfflinePayload("home_sections_v1")
-        HomeCatalogSettingsStorage.clearOfflinePayload("collection_hero_v1")
-        HomeCatalogSettingsStorage.clearOfflinePayload("details_v1")
+        OfflineMetadataCache.clearHomeSections()
+        OfflineMetadataCache.clearCollectionHeroItems()
+        OfflineMetadataCache.clearDetails()
+        HomeRepository.clearOfflineMetadata()
+        MetaDetailsRepository.clearCachedDetails()
         OfflineCachePlatform.clearArtworkCache()
     }
 
