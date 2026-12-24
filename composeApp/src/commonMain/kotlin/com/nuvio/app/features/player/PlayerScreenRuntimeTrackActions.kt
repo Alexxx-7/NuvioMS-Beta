@@ -1,5 +1,7 @@
 package com.nuvio.app.features.player
 
+import kotlinx.coroutines.launch
+
 internal val PlayerScreenRuntime.subtitleStyle: SubtitleStyleState
     get() = playerSettingsUiState.subtitleStyle
 
