@@ -558,11 +558,22 @@ private fun LocalMediaPosterBrowser(
     var selectedKey by rememberSaveable { mutableStateOf<String?>(null) }
     val allPosters = remember(grouping, matches) { buildList {
         grouping.series.forEach { series ->
-            val firstHint = series.seasons.firstOrNull()?.episodes?.firstOrNull()?.hint
-            val matchKey = firstHint?.let { "${it.title.lowercase()}|${it.year ?: 0}|tv" }
-            val metadata = matchKey?.let { matches[it].orEmpty() }
-                ?.firstOrNull { it.type.equals("series", true) }
-                ?: matchKey?.let { matches[it].orEmpty().firstOrNull() }
+            // Do not make the entire series depend on the first episode being parsed.
+            // A missing or malformed first-episode hint must not force a local placeholder
+            // when another episode in the same grouped series has a valid TMDB match.
+            val episodeHints = series.seasons
+                .flatMap { it.episodes }
+                .mapNotNull { it.hint }
+                .distinctBy { "${it.title.lowercase()}|${it.year ?: 0}" }
+            val resolvedMetadata = episodeHints.asSequence()
+                .mapNotNull { hint ->
+                    val key = "${hint.title.lowercase()}|${hint.year ?: 0}|tv"
+                    matches[key].orEmpty().firstOrNull { it.type.equals("series", true) }
+                        ?: matches[key].orEmpty().firstOrNull()
+                }
+                .firstOrNull()
+            val firstHint = episodeHints.firstOrNull()
+            val metadata = resolvedMetadata
             add(
                 LocalMediaPosterItem(
                     key = "series:${series.title.lowercase()}",
