@@ -232,6 +232,7 @@ object HomeRepository {
         collectionHeroJob?.cancel()
         collectionHeroJob = null
         collectionHeroRequestKey = null
+        _uiState.update { it.copy(isLoading = false) }
     }
 
     fun clear() {
