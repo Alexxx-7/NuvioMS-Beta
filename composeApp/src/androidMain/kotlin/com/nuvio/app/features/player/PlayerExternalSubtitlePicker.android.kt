@@ -7,6 +7,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.ui.platform.LocalContext
 import com.nuvio.app.features.streams.StreamSubtitle
 
@@ -15,6 +17,7 @@ internal actual fun PlayerExternalSubtitlePicker(
     onSubtitlePicked: (StreamSubtitle) -> Unit,
 ): () -> Unit {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         uri ?: return@rememberLauncherForActivityResult
         runCatching {
@@ -26,7 +29,12 @@ internal actual fun PlayerExternalSubtitlePicker(
             } ?: uri.lastPathSegment ?: "External subtitle"
         val extension = name.substringAfterLast('.', "").lowercase()
         if (extension !in setOf("srt", "ass", "ssa", "vtt", "ttml", "dfxp", "smi", "sub")) return@rememberLauncherForActivityResult
-        onSubtitlePicked(StreamSubtitle(url = uri.toString(), language = "und", name = name))
+        scope.launch {
+            val persistentUri = SubtitleFileCache.cacheExternalSubtitle(uri, name)
+            onSubtitlePicked(
+                StreamSubtitle(url = persistentUri?.toString() ?: uri.toString(), language = "und", name = name),
+            )
+        }
     }
     return remember(launcher) {
         { launcher.launch(arrayOf("text/*", "application/octet-stream", "application/x-subrip", "*/*")) }
