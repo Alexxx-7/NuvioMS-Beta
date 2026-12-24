@@ -165,21 +165,26 @@ internal fun PlayerScreenRuntime.restorePersistedTrackPreferenceIfNeeded(): Bool
         }
         PersistedSubtitleSelectionType.ADDON -> {
             if (!isUserExplicitSubtitleSelection) {
+                // A previously selected add-on subtitle is already cached locally.
+                // Restore it immediately without waiting for an online add-on fetch.
+                val persistedLocalSubtitle = preference.addonSubtitleUrl
+                    ?.takeIf { it.isLocalSubtitleUri() }
+                    ?.let { localUrl ->
+                        AddonSubtitle(
+                            id = preference.addonSubtitleId ?: localUrl,
+                            url = localUrl,
+                            language = preference.subtitleLanguage ?: "unknown",
+                            display = preference.subtitleName ?: preference.subtitleLanguage ?: "Subtitle",
+                            addonName = preference.addonSubtitleAddonName,
+                        )
+                    }
                 val fetchKey = addonSubtitleFetchKey
-                if (fetchKey != null && autoFetchedAddonSubtitlesForKey != fetchKey) return false
+                if (persistedLocalSubtitle == null &&
+                    fetchKey != null && autoFetchedAddonSubtitlesForKey != fetchKey
+                ) return false
 
                 val subtitle = findPersistedAddonSubtitle(addonSubtitles, preference)
-                    ?: preference.addonSubtitleUrl
-                        ?.takeIf { it.isLocalSubtitleUri() }
-                        ?.let { localUrl ->
-                            AddonSubtitle(
-                                id = preference.addonSubtitleId ?: localUrl,
-                                url = localUrl,
-                                language = preference.subtitleLanguage ?: "unknown",
-                                display = preference.subtitleName ?: preference.subtitleLanguage ?: "Subtitle",
-                                addonName = preference.addonSubtitleAddonName,
-                            )
-                        }
+                    ?: persistedLocalSubtitle
                 val canRestoreWhileLoading = subtitle != null && (
                     subtitle.url == preference.addonSubtitleUrl ||
                         preference.addonSubtitleAddonName.isNullOrBlank() ||
@@ -187,6 +192,12 @@ internal fun PlayerScreenRuntime.restorePersistedTrackPreferenceIfNeeded(): Bool
                     )
                 if (isLoadingAddonSubtitles && !canRestoreWhileLoading) return false
                 if (subtitle != null) {
+                    // Keep the cached selection in the add-on list so it remains visible
+                    // in the subtitle picker while offline, not merely active in playback.
+                    if (subtitle.url.isLocalSubtitleUri()) {
+                        addonSubtitles = addonSubtitles
+                            .filterNot { it.url == subtitle.url || it.matchesSelection(subtitle.selectionKey) } + subtitle
+                    }
                     selectedAddonSubtitleId = subtitle.selectionKey
                     selectedSubtitleIndex = -1
                     useCustomSubtitles = true
