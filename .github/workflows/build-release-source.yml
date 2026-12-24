@@ -76,7 +76,6 @@ jobs:
         run: bash "${GITHUB_WORKSPACE}/scripts/build-hevc-libmpv.sh"
         env:
           NUMBER_OF_PROCESSORS: 4
-        run: bash "${GITHUB_WORKSPACE}/scripts/build-hevc-libmpv.sh"
 
 
       - name: Download published source archive
