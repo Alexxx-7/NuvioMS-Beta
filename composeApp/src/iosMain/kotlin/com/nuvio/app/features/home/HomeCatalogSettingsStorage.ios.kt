@@ -18,4 +18,7 @@ actual object HomeCatalogSettingsStorage {
     actual fun saveOfflinePayload(key: String, payload: String) {
         NSUserDefaults.standardUserDefaults.setObject(payload, forKey = ProfileScopedKey.of("offline_metadata_v1_$key"))
     }
+    actual fun clearOfflinePayload(key: String) {
+        NSUserDefaults.standardUserDefaults.removeObjectForKey(ProfileScopedKey.of("offline_metadata_v1_$key"))
+    }
 }
