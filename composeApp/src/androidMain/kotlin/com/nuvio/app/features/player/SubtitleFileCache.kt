@@ -119,6 +119,28 @@ object SubtitleFileCache {
             }
         }
 
+    /** Copies a user-picked content URI into persistent app storage. */
+    suspend fun cacheExternalSubtitle(uri: Uri, displayName: String): Uri? =
+        withContext(Dispatchers.IO) {
+            val context = appContext ?: return@withContext null
+            val dir = cacheDir ?: return@withContext null
+            runCatching {
+                val safeName = sanitizeFilename(displayName.ifBlank { "external-subtitle.srt" })
+                val key = java.security.MessageDigest.getInstance("SHA-256")
+                    .digest(uri.toString().toByteArray(Charsets.UTF_8))
+                    .take(6)
+                    .joinToString("") { byte -> "%02x".format(byte) }
+                val extension = safeName.substringAfterLast('.', "srt").ifBlank { "srt" }
+                val file = File(dir, "local_$key.$extension")
+                if (!file.isFile || file.length() == 0L) {
+                    context.contentResolver.openInputStream(uri)?.use { input ->
+                        file.outputStream().use { output -> input.copyTo(output) }
+                    } ?: return@withContext null
+                }
+                FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+            }.getOrNull()
+        }
+
     /**
      * Removes all cached subtitle files.
      */
