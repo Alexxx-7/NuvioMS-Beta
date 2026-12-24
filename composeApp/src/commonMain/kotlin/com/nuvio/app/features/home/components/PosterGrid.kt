@@ -33,6 +33,7 @@ import com.nuvio.app.features.library.LocalLibraryMembershipLookup
 import com.nuvio.app.core.ui.SkeletonPoster
 import com.nuvio.app.core.ui.nuvioCardDepth
 import com.nuvio.app.core.ui.posterCardClickable
+import com.nuvio.app.core.ui.PosterCardStyleUiState
 import com.nuvio.app.core.ui.rememberPosterCardStyleUiState
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.home.PosterShape
@@ -52,12 +53,13 @@ internal fun PosterGridRow(
     items: List<MetaPreview>,
     columns: Int,
     modifier: Modifier = Modifier,
+    styleOverride: PosterCardStyleUiState? = null,
     watchedKeys: Set<String> = emptySet(),
     fullyWatchedSeriesKeys: Set<String> = emptySet(),
     onPosterClick: ((MetaPreview) -> Unit)? = null,
     onPosterLongClick: ((MetaPreview) -> Unit)? = null,
 ) {
-    val posterCardStyle = rememberPosterCardStyleUiState()
+    val posterCardStyle = styleOverride ?: rememberPosterCardStyleUiState()
 
     Row(
         modifier = modifier.fillMaxWidth(),
@@ -91,8 +93,9 @@ internal fun PosterGridRow(
 internal fun PosterGridSkeletonRow(
     columns: Int,
     modifier: Modifier = Modifier,
+    styleOverride: PosterCardStyleUiState? = null,
 ) {
-    val posterCardStyle = rememberPosterCardStyleUiState()
+    val posterCardStyle = styleOverride ?: rememberPosterCardStyleUiState()
 
     Row(
         modifier = modifier.fillMaxWidth(),
