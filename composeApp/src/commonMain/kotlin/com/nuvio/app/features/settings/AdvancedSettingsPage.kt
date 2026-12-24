@@ -23,6 +23,7 @@ import com.nuvio.app.core.ui.NuvioTokens
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.features.calendar.CalendarRepository
 import com.nuvio.app.features.profiles.ProfileRepository
+import com.nuvio.app.features.settings.OfflineCacheManager
 import com.nuvio.app.features.watchprogress.ContinueWatchingEnrichmentCache
 import com.nuvio.app.features.watchprogress.WatchProgressRepository
 import kotlinx.coroutines.launch
@@ -31,6 +32,17 @@ import nuvio.composeapp.generated.resources.action_cancel
 import nuvio.composeapp.generated.resources.settings_advanced_clear_cw_cache
 import nuvio.composeapp.generated.resources.settings_advanced_clear_cw_cache_done
 import nuvio.composeapp.generated.resources.settings_advanced_clear_cw_cache_subtitle
+import nuvio.composeapp.generated.resources.settings_advanced_clear_artwork_cache
+import nuvio.composeapp.generated.resources.settings_advanced_clear_artwork_cache_description
+import nuvio.composeapp.generated.resources.settings_advanced_clear_artwork_cache_done
+import nuvio.composeapp.generated.resources.settings_advanced_clear_artwork_cache_confirm
+import nuvio.composeapp.generated.resources.settings_advanced_clear_subtitle_cache
+import nuvio.composeapp.generated.resources.settings_advanced_clear_subtitle_cache_description
+import nuvio.composeapp.generated.resources.settings_advanced_clear_subtitle_cache_done
+import nuvio.composeapp.generated.resources.settings_advanced_clear_subtitle_cache_confirm
+import nuvio.composeapp.generated.resources.settings_cache_clear_title
+import nuvio.composeapp.generated.resources.settings_cache_clear_cancel
+import nuvio.composeapp.generated.resources.settings_cache_clear_confirm
 import nuvio.composeapp.generated.resources.settings_advanced_remember_last_profile
 import nuvio.composeapp.generated.resources.settings_advanced_remember_last_profile_description
 import nuvio.composeapp.generated.resources.settings_advanced_section_cache
@@ -141,7 +153,94 @@ internal fun LazyListScope.advancedSettingsContent(
                         }
                     },
                 )
+
+                var showArtworkCacheDialog by rememberSaveable { mutableStateOf(false) }
+                var artworkCacheCleared by rememberSaveable { mutableStateOf(false) }
+                SettingsNavigationRow(
+                    title = stringResource(Res.string.settings_advanced_clear_artwork_cache),
+                    description = stringResource(
+                        if (artworkCacheCleared) {
+                            Res.string.settings_advanced_clear_artwork_cache_done
+                        } else {
+                            Res.string.settings_advanced_clear_artwork_cache_description
+                        },
+                    ),
+                    isTablet = isTablet,
+                    onClick = { showArtworkCacheDialog = true },
+                )
+                if (showArtworkCacheDialog) {
+                    OfflineCacheClearDialog(
+                        description = stringResource(Res.string.settings_advanced_clear_artwork_cache_confirm),
+                        onDismiss = { showArtworkCacheDialog = false },
+                        onConfirm = {
+                            showArtworkCacheDialog = false
+                            scope.launch {
+                                OfflineCacheManager.clearArtworkAndMetadata()
+                                artworkCacheCleared = true
+                            }
+                        },
+                    )
+                }
+
+                var showSubtitleCacheDialog by rememberSaveable { mutableStateOf(false) }
+                var subtitleCacheCleared by rememberSaveable { mutableStateOf(false) }
+                SettingsNavigationRow(
+                    title = stringResource(Res.string.settings_advanced_clear_subtitle_cache),
+                    description = stringResource(
+                        if (subtitleCacheCleared) {
+                            Res.string.settings_advanced_clear_subtitle_cache_done
+                        } else {
+                            Res.string.settings_advanced_clear_subtitle_cache_description
+                        },
+                    ),
+                    isTablet = isTablet,
+                    onClick = { showSubtitleCacheDialog = true },
+                )
+                if (showSubtitleCacheDialog) {
+                    OfflineCacheClearDialog(
+                        description = stringResource(Res.string.settings_advanced_clear_subtitle_cache_confirm),
+                        onDismiss = { showSubtitleCacheDialog = false },
+                        onConfirm = {
+                            showSubtitleCacheDialog = false
+                            scope.launch {
+                                OfflineCacheManager.clearSubtitles()
+                                subtitleCacheCleared = true
+                            }
+                        },
+                    )
+                }
             }
+        }
+    }
+}
+
+
+@Composable
+@OptIn(ExperimentalMaterial3Api::class)
+private fun OfflineCacheClearDialog(
+    description: String,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    DialogSurface(
+        onDismissRequest = onDismiss,
+        title = stringResource(Res.string.settings_cache_clear_title),
+    ) {
+        Text(
+            text = description,
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.nuvio.colors.textMuted,
+        )
+        DialogButtons {
+            DialogButton(
+                text = stringResource(Res.string.settings_cache_clear_cancel),
+                onClick = onDismiss,
+            )
+            DialogButton(
+                text = stringResource(Res.string.settings_cache_clear_confirm),
+                onClick = onConfirm,
+                style = DialogButtonStyle.Primary,
+            )
         }
     }
 }
