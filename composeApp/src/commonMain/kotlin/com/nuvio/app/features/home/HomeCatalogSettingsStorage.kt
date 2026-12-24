@@ -5,4 +5,5 @@ internal expect object HomeCatalogSettingsStorage {
     fun savePayload(payload: String)
     fun loadOfflinePayload(key: String): String?
     fun saveOfflinePayload(key: String, payload: String)
+    fun clearOfflinePayload(key: String)
 }
