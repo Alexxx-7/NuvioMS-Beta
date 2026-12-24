@@ -75,7 +75,7 @@ internal object OfflineMetadataCache {
     }
 
     private fun loadDetailsEntries(): Map<String, StoredMetaDetailsEntry> =
-        cachedDetailsEntries ?: decode("details_v1", emptyMap()).also {
+        cachedDetailsEntries ?: decode<Map<String, StoredMetaDetailsEntry>>("details_v1", emptyMap()).also {
             cachedDetailsEntries = it
         }
 
