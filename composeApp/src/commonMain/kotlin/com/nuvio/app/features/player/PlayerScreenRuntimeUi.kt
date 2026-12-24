@@ -63,7 +63,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
             id = subtitle.url,
             url = subtitle.url,
             language = subtitle.language,
-            display = subtitle.name,
+            display = subtitle.name ?: "External subtitle",
             addonName = "Local file",
         )
         addonSubtitles = (addonSubtitles.filterNot { it.url == selected.url } + selected)
@@ -691,7 +691,7 @@ private fun PlayerScreenRuntime.RenderPlayerModals(displayedPositionMs: Long) {
             id = subtitle.url,
             url = subtitle.url,
             language = subtitle.language,
-            display = subtitle.name,
+            display = subtitle.name ?: "External subtitle",
             addonName = "Local file",
         )
         addonSubtitles = (addonSubtitles.filterNot { it.url == selected.url } + selected)
