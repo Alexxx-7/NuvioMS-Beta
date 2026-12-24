@@ -2,7 +2,10 @@ package com.nuvio.app.features.details
 
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.streams.StreamItem
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
 
+@Serializable
 data class MetaDetails(
     val id: String,
     val type: String,
@@ -42,18 +45,21 @@ data class MetaDetails(
     val videos: List<MetaVideo> = emptyList(),
 )
 
+@Serializable
 enum class MoreLikeThisSource {
     TMDB,
     TRAKT,
     SIMKL,
 }
 
+@Serializable
 data class MetaExternalRating(
     val source: String,
     val value: Double,
     val isCertified: Boolean = false,
 )
 
+@Serializable
 data class MetaTrailer(
     val id: String,
     val key: String,
@@ -71,6 +77,7 @@ data class MetaTrailer(
     val fromTmdb: Boolean = false,
 )
 
+@Serializable
 data class MetaPerson(
     val name: String,
     val role: String? = null,
@@ -78,18 +85,21 @@ data class MetaPerson(
     val tmdbId: Int? = null,
 )
 
+@Serializable
 data class MetaCompany(
     val name: String,
     val logo: String? = null,
     val tmdbId: Int? = null,
 )
 
+@Serializable
 data class MetaLink(
     val name: String,
     val category: String,
     val url: String,
 )
 
+@Serializable
 data class MetaVideo(
     val id: String,
     val title: String,
@@ -102,6 +112,7 @@ data class MetaVideo(
     val overview: String? = null,
     val runtime: Int? = null,
     val rating: Double? = null,
+    @Transient
     val streams: List<StreamItem> = emptyList(),
     /**
      * The episode on IMDb, when the addon numbers it its own way (anime catalogs restart each
