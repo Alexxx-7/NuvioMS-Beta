@@ -1,0 +1,24 @@
+package com.nuvio.app.features.settings
+
+import android.content.Context
+import com.nuvio.app.features.player.SubtitleFileCache
+import java.io.File
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+actual object OfflineCachePlatform {
+    private var appContext: Context? = null
+
+    fun initialize(context: Context) {
+        appContext = context.applicationContext
+    }
+
+    actual suspend fun clearArtworkCache() = withContext(Dispatchers.IO) {
+        val context = appContext ?: return@withContext
+        File(context.filesDir, "nuvio_artwork_cache").deleteRecursively()
+    }
+
+    actual suspend fun clearSubtitleCache() = withContext(Dispatchers.IO) {
+        SubtitleFileCache.clearCache()
+    }
+}
