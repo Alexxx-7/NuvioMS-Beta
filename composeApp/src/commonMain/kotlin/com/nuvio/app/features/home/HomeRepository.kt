@@ -58,6 +58,10 @@ object HomeRepository {
         val requests = definitions ?: buildHomeCatalogDefinitions(activeAddons)
         currentDefinitions = requests
         val requestCacheKeys = requests.mapTo(mutableSetOf(), HomeCatalogDefinition::cacheKey)
+        // Restore collection-backed hero items before any network request so Home has an offline fallback.
+        if (cachedCollectionHeroItems.isEmpty()) {
+            cachedCollectionHeroItems = OfflineMetadataCache.loadCollectionHeroItems()
+        }
         val persistedHomeSections = OfflineMetadataCache.loadHomeSections()
         val restoredSections = requests.mapNotNull { definition ->
             val stored = persistedHomeSections[definition.key] ?: return@mapNotNull null
@@ -423,6 +427,7 @@ object HomeRepository {
                 .distinctBy { item -> item.stableKey() }
                 .shuffled(random)
                 .take(HOME_HERO_ITEM_LIMIT)
+            OfflineMetadataCache.saveCollectionHeroItems(cachedCollectionHeroItems)
             publishCurrentState(
                 isLoading = _uiState.value.isLoading,
                 requestKey = requestKey,
