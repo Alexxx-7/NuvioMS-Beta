@@ -7,7 +7,7 @@ import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-actual object OfflineCachePlatform {
+internal actual object OfflineCachePlatform {
     private var appContext: Context? = null
 
     fun initialize(context: Context) {
