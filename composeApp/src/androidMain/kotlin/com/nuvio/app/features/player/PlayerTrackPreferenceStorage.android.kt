@@ -82,15 +82,17 @@ internal actual object PlayerTrackPreferenceStorage {
         prefs.all.forEach { (key, value) ->
             if (key.startsWith(prefix) && key.endsWith(suffix) && value is String && value.startsWith("content://")) {
                 val contentId = key.removePrefix(prefix).removeSuffix(suffix)
-                listOf(
-                    subtitleTypeKey,
-                    subtitleLanguageKey,
-                    subtitleNameKey,
-                    subtitleTrackIdKey,
-                    addonSubtitleIdKey,
-                    addonSubtitleUrlKey,
-                    addonSubtitleAddonNameKey,
-                ).forEach { field -> editor.remove(scopedKey(field, contentId)) }
+                val typeKey = scopedKey(subtitleTypeKey, contentId)
+                if (prefs.getString(typeKey, null) == PersistedSubtitleSelectionType.ADDON) {
+                    editor.remove(typeKey)
+                    editor.remove(scopedKey(subtitleNameKey, contentId))
+                }
+                // Keep the user's preferred subtitle language and any internal track ID.
+                // Only remove the cached add-on/local-file reference that points to a file
+                // being deleted by the Clear subtitles action.
+                editor.remove(scopedKey(addonSubtitleIdKey, contentId))
+                editor.remove(scopedKey(addonSubtitleUrlKey, contentId))
+                editor.remove(scopedKey(addonSubtitleAddonNameKey, contentId))
             }
         }
         editor.apply()
