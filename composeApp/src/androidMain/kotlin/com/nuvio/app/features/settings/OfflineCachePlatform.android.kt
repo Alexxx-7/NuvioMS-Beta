@@ -1,6 +1,7 @@
 package com.nuvio.app.features.settings
 
 import android.content.Context
+import coil3.SingletonImageLoader
 import com.nuvio.app.features.player.SubtitleFileCache
 import com.nuvio.app.features.player.PlayerTrackPreferenceStorage
 import java.io.File
@@ -16,8 +17,9 @@ internal actual object OfflineCachePlatform {
 
     actual suspend fun clearArtworkCache() = withContext(Dispatchers.IO) {
         val context = appContext ?: return@withContext
-        File(context.filesDir, "nuvio_artwork_cache").deleteRecursively()
-        Unit
+        val imageLoader = SingletonImageLoader.get(context)
+        imageLoader.memoryCache?.clear()
+        imageLoader.diskCache?.clear()
     }
 
     actual suspend fun clearSubtitleCache() = withContext(Dispatchers.IO) {
