@@ -78,21 +78,20 @@ internal actual object PlayerTrackPreferenceStorage {
         val prefs = preferences ?: return
         val editor = prefs.edit()
         val prefix = "$addonSubtitleUrlKey|"
-        val suffix = "_${com.nuvio.app.features.profiles.ProfileRepository.activeProfileId}"
         prefs.all.forEach { (key, value) ->
-            if (key.startsWith(prefix) && key.endsWith(suffix) && value is String && value.startsWith("content://")) {
-                val contentId = key.removePrefix(prefix).removeSuffix(suffix)
-                val typeKey = scopedKey(subtitleTypeKey, contentId)
+            if (key.startsWith(prefix) && value is String && value.startsWith("content://")) {
+                val profileId = key.substringAfterLast('_').toIntOrNull() ?: return@forEach
+                val contentId = key.removePrefix(prefix).removeSuffix("_$profileId")
+                val typeKey = ProfileScopedKey.of("$subtitleTypeKey|$contentId", profileId)
                 if (prefs.getString(typeKey, null) == PersistedSubtitleSelectionType.ADDON) {
                     editor.remove(typeKey)
-                    editor.remove(scopedKey(subtitleNameKey, contentId))
+                    editor.remove(ProfileScopedKey.of("$subtitleNameKey|$contentId", profileId))
                 }
-                // Keep the user's preferred subtitle language and any internal track ID.
-                // Only remove the cached add-on/local-file reference that points to a file
-                // being deleted by the Clear subtitles action.
-                editor.remove(scopedKey(addonSubtitleIdKey, contentId))
-                editor.remove(scopedKey(addonSubtitleUrlKey, contentId))
-                editor.remove(scopedKey(addonSubtitleAddonNameKey, contentId))
+                // Clear cached local/add-on file references for every profile, while keeping
+                // preferred language and internal track preferences intact.
+                editor.remove(ProfileScopedKey.of("$addonSubtitleIdKey|$contentId", profileId))
+                editor.remove(ProfileScopedKey.of("$addonSubtitleUrlKey|$contentId", profileId))
+                editor.remove(ProfileScopedKey.of("$addonSubtitleAddonNameKey|$contentId", profileId))
             }
         }
         editor.apply()
