@@ -34,7 +34,48 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v6
 
+      - name: Checkout official mpv-android library source
+        uses: actions/checkout@v6
+        with:
+          repository: abdallahmehiz/mpv-android
+          ref: library
+          path: mpv-android-source
+
+      - name: Export upstream CI environment
+        working-directory: mpv-android-source
+        run: buildscripts/include/ci.sh export >> "$GITHUB_ENV"
+
+      - name: Cache upstream native dependencies
+        uses: actions/cache@v6
+        with:
+          path: gh-cache/
+          key: "prefix-${{ hashFiles('mpv-android-source/buildscripts/**.sh') }}"
+          restore-keys: "prefix-"
+          enableCrossOsArchive: true
+
+      - name: Install upstream build packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y autoconf pkg-config libtool ninja-build python3-pip gperf nasm
+          python3 -m pip install --break-system-packages --upgrade "meson>=1.11.0"
+
+      - name: Download SDK and prepare upstream dependency cache
+        working-directory: mpv-android-source
+        run: buildscripts/include/ci.sh install
+        env:
+          CACHE_MODE: "folder"
+          CACHE_FOLDER: "${{ github.workspace }}/gh-cache"
+
+      - name: Validate upstream mpv-android build inputs
+        run: |
+          test -x mpv-android-source/buildscripts/buildall.sh
+          test -s mpv-android-source/buildscripts/scripts/ffmpeg.sh
+          test -s mpv-android-source/buildscripts/scripts/mbedtls.sh
+
       - name: Build HEVC-enabled libmpv Android AAR
+        run: bash "${GITHUB_WORKSPACE}/scripts/build-hevc-libmpv.sh"
+        env:
+          NUMBER_OF_PROCESSORS: 4
         run: bash "${GITHUB_WORKSPACE}/scripts/build-hevc-libmpv.sh"
 
 
@@ -53,6 +94,10 @@ jobs:
           PROJECT_DIR="$(dirname "$GRADLEW_PATH")"
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
           echo "Source root: $PROJECT_DIR"
+          # The source archive does not carry the locally built HEVC runtime.
+          mkdir -p "$PROJECT_DIR/composeApp/libs"
+          cp "$GITHUB_WORKSPACE/composeApp/libs/mpv-android-hevc.aar" "$PROJECT_DIR/composeApp/libs/mpv-android-hevc.aar"
+          test -s "$PROJECT_DIR/composeApp/libs/mpv-android-hevc.aar"
           # Keep the ZIP as the base, but apply tracked app-source changes from this
           # branch so feature work cannot silently be omitted from the delivered APK.
           git diff --binary NuvioMS-Beta..HEAD -- settings.gradle.kts androidApp/build.gradle.kts androidApp/src composeApp/build.gradle.kts composeApp/src > "$RUNNER_TEMP/source-overlay.patch"
