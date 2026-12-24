@@ -135,6 +135,9 @@ import com.nuvio.app.features.details.components.TrailerPlayerPopup
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.mdblist.MdbListSettingsRepository
 import com.nuvio.app.features.library.LibraryRepository
+import com.nuvio.app.features.library.LocalMediaEntry
+import com.nuvio.app.features.library.LocalMediaPlatform
+import com.nuvio.app.features.library.hasLocalPlayableMatch
 import com.nuvio.app.features.library.PendingTrackingMembershipRemoval
 import com.nuvio.app.features.library.TrackingMembershipRemovalConfirmationHost
 import com.nuvio.app.features.library.executeTrackingMembershipOperation
@@ -227,6 +230,10 @@ fun MetaDetailsScreen(
     val uiState by MetaDetailsRepository.uiState.collectAsStateWithLifecycle()
     val displayedMeta = uiState.meta?.takeIf { it.type == type && it.id == id }
         ?: MetaDetailsRepository.peek(type, id)
+    var localMediaEntries by remember(type, id) { mutableStateOf<List<LocalMediaEntry>>(emptyList()) }
+    LaunchedEffect(type, id) {
+        localMediaEntries = LocalMediaPlatform.scanSavedFolder()?.entries.orEmpty()
+    }
     val metaScreenSettingsUiState by remember {
         MetaScreenSettingsRepository.ensureLoaded()
         MetaScreenSettingsRepository.uiState
@@ -836,13 +843,21 @@ fun MetaDetailsScreen(
                 }
                 val primaryVideoId = seriesStreamVideoId ?: seriesAction?.videoId ?: meta.id
                 val shufflePoolEmpty = shuffleSettings.enabled && seriesAction == null
-                val isPrimaryPlayEnabled = shufflePoolEmpty || playbackAvailability.canPlay(
-                    type = meta.type,
-                    videoId = primaryVideoId,
-                    parentMetaId = meta.id,
-                    seasonNumber = seriesAction?.seasonNumber,
-                    episodeNumber = seriesAction?.episodeNumber,
-                )
+                val isPrimaryPlayEnabled = shufflePoolEmpty ||
+                    playbackAvailability.canPlay(
+                        type = meta.type,
+                        videoId = primaryVideoId,
+                        parentMetaId = meta.id,
+                        seasonNumber = seriesAction?.seasonNumber,
+                        episodeNumber = seriesAction?.episodeNumber,
+                    ) ||
+                    hasLocalPlayableMatch(
+                        entries = localMediaEntries,
+                        title = meta.name,
+                        isSeries = meta.type == "series" || hasEpisodes,
+                        seasonNumber = seriesAction?.seasonNumber,
+                        episodeNumber = seriesAction?.episodeNumber,
+                    )
                 val playText = stringResource(Res.string.action_play)
                 val resumeText = stringResource(Res.string.action_resume)
                 val chooseEpisodesText = stringResource(Res.string.shuffle_change_selection)

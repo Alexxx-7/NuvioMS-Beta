@@ -95,4 +95,43 @@ class UnifiedPlayableMediaTest {
         )
         assertNull(result)
     }
+    @Test
+    fun localMovieIsAvailableFromSharedDetailsByMatchedTitle() {
+        val movie = LocalMediaEntry(
+            uri = "content://media/movie",
+            displayName = "The End of Oak Street.mkv",
+            sizeBytes = 100L,
+            modifiedAtMillis = null,
+            mimeType = "video/x-matroska",
+            hint = LocalMediaFilenameHint(title = "The End of Oak Street", year = 2026),
+        )
+        assertEquals(true, hasLocalPlayableMatch(listOf(movie), "The End of Oak Street", isSeries = false))
+    }
+
+    @Test
+    fun localEpisodeIsAvailableFromSharedDetailsBySeriesAndEpisode() {
+        val episode = LocalMediaEntry(
+            uri = "content://media/yellowjackets",
+            displayName = "Yellowjackets S01E01.mkv",
+            sizeBytes = 100L,
+            modifiedAtMillis = null,
+            mimeType = "video/x-matroska",
+            hint = LocalMediaFilenameHint(title = "Yellowjackets", season = 1, episode = 1),
+        )
+        assertEquals(true, hasLocalPlayableMatch(listOf(episode), "Yellowjackets", true, 1, 1))
+    }
+
+    @Test
+    fun localEpisodeDoesNotEnableDifferentEpisode() {
+        val episode = LocalMediaEntry(
+            uri = "content://media/yellowjackets",
+            displayName = "Yellowjackets S01E01.mkv",
+            sizeBytes = 100L,
+            modifiedAtMillis = null,
+            mimeType = "video/x-matroska",
+            hint = LocalMediaFilenameHint(title = "Yellowjackets", season = 1, episode = 1),
+        )
+        assertEquals(false, hasLocalPlayableMatch(listOf(episode), "Yellowjackets", true, 1, 2))
+    }
+
 }

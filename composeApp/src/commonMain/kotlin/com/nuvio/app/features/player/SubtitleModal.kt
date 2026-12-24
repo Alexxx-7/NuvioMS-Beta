@@ -301,6 +301,41 @@ fun SubtitleModal(
                         }
                     }
 
+                    SubtitleRail(
+                        title = stringResource(Res.string.addon_title),
+                        width = 300.dp,
+                    ) {
+                        if (addonSubtitles.isEmpty()) {
+                            if (isLoadingAddonSubtitles) {
+                                PlayerModalLoading(modifier = Modifier.padding(vertical = 24.dp))
+                            } else {
+                                SubtitleRailEmptyState(text = "No add-on subtitles downloaded")
+                            }
+                        } else {
+                            LazyColumn(
+                                modifier = Modifier.heightIn(max = railMaxHeight),
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                                contentPadding = PaddingValues(vertical = 8.dp),
+                            ) {
+                                items(addonSubtitles, key = { it.selectionKey }) { subtitle ->
+                                    val option = SubtitleSelectionOption.Addon(subtitle)
+                                    SubtitleOptionRow(
+                                        option = option,
+                                        selected = option.id == selectedOptionId,
+                                        onLongClick = if (option.id == selectedOptionId) {
+                                            { onAddonSubtitleLongPress(subtitle) }
+                                        } else null,
+                                        onClick = {
+                                            activeLanguageKey = subtitleLanguageKey(subtitle.language)
+                                            pendingOptionId = option.id
+                                            onAddonSubtitleSelected(subtitle)
+                                        },
+                                    )
+                                }
+                            }
+                        }
+                    }
+
                     AnimatedVisibility(
                         visible = styleVisible,
                         enter = fadeIn(),

@@ -116,3 +116,25 @@ internal fun resolveUnifiedPlayableMovie(
             normalizePlayableSeriesTitle(media.title) == normalizedTitle
     }
 }
+
+/** Matches a details-page title to a file already indexed in Your Media. */
+internal fun hasLocalPlayableMatch(
+    entries: List<LocalMediaEntry>,
+    title: String,
+    isSeries: Boolean,
+    seasonNumber: Int? = null,
+    episodeNumber: Int? = null,
+): Boolean {
+    val normalizedTitle = normalizePlayableSeriesTitle(title)
+    if (normalizedTitle.isBlank()) return false
+    return entries.any { entry ->
+        val hint = entry.hint ?: return@any false
+        if (normalizePlayableSeriesTitle(hint.title) != normalizedTitle) return@any false
+        if (isSeries) {
+            hint.isEpisode && seasonNumber != null && episodeNumber != null &&
+                hint.season == seasonNumber && hint.episode == episodeNumber
+        } else {
+            !hint.isEpisode
+        }
+    }
+}

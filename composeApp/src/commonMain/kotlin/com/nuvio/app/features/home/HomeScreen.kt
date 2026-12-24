@@ -156,6 +156,23 @@ fun HomeScreen(
         state.addons.enabledAddons().toHomeAddonSignals()
     }
     val homeUiState by HomeRepository.uiState.collectAsStateWithLifecycle()
+    LaunchedEffect(homeUiState.heroItems, homeUiState.sections) {
+        val artworkUrls = buildList {
+            homeUiState.heroItems.forEach { item ->
+                add(item.banner)
+                add(item.poster)
+                add(item.landscapePoster)
+            }
+            homeUiState.sections.forEach { section ->
+                section.items.forEach { item ->
+                    add(item.poster)
+                    add(item.banner)
+                    add(item.landscapePoster)
+                }
+            }
+        }.filterNotNull().filter(String::isNotBlank).distinct().take(80)
+        HomeArtworkCache.prefetch(artworkUrls)
+    }
     HomeHeroMetaLoadEffect(homeUiState.heroItems)
     val homeSettingsUiState by remember {
         HomeCatalogSettingsRepository.snapshot()
