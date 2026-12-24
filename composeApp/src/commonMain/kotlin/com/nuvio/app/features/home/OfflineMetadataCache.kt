@@ -33,6 +33,13 @@ internal object OfflineMetadataCache {
         encode("home_sections_v1", sections)
     }
 
+    fun loadCollectionHeroItems(): List<MetaPreview> =
+        decode("collection_hero_v1", emptyList())
+
+    fun saveCollectionHeroItems(items: List<MetaPreview>) {
+        encode("collection_hero_v1", items)
+    }
+
     fun loadMatchedMedia(): Map<String, List<MetaPreview>> =
         decode("matched_media_v1", emptyMap())
 
