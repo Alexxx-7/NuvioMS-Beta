@@ -59,6 +59,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.core.ui.ScreenActivityEffect
+import com.nuvio.app.core.ui.PosterCardStyleUiState
+import com.nuvio.app.core.ui.rememberPosterCardStyleUiState
 import com.nuvio.app.core.i18n.localizedByteUnit
 import com.nuvio.app.core.network.NetworkCondition
 import com.nuvio.app.core.network.NetworkStatusRepository
@@ -128,6 +130,7 @@ fun LibraryScreen(
     onCalendarClick: (() -> Unit)? = null,
     disintegrationRequest: DisintegrationRequest<String>? = null,
 ) {
+    val posterCardStyle = rememberPosterCardStyleUiState()
     val uiState by remember {
         LibraryRepository.ensureLoaded()
         LibraryRepository.uiState
@@ -580,7 +583,7 @@ fun LibraryScreen(
                 when {
                     !uiState.isLoaded || (uiState.isLoading && uiState.sections.isEmpty()) -> {
                         if (displaySettings.layoutMode == LibraryLayoutMode.VERTICAL) {
-                            libraryVerticalSkeletonItems(gridColumns)
+                            libraryVerticalSkeletonItems(gridColumns, posterCardStyle)
                         } else {
                             items(3) {
                                 HomeSkeletonRow(
@@ -663,6 +666,7 @@ fun LibraryScreen(
                                 fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
                                 sortOption = effectiveSortOption,
                                 posterPattern = effectivePosterPattern,
+                                posterCardStyle = posterCardStyle,
                                 onPosterClick = onPosterClick,
                                 onSectionViewAllClick = onSectionViewAllClick,
                                 onPosterLongClick = onPosterLongClick,
