@@ -390,6 +390,7 @@ object HomeRepository {
         val collections = enabledCollectionsForHero(snapshot)
         if (collections.isEmpty()) {
             cachedCollectionHeroItems = emptyList()
+            OfflineMetadataCache.saveCollectionHeroItems(emptyList())
             collectionHeroRequestKey = null
             return
         }
@@ -404,7 +405,8 @@ object HomeRepository {
 
         collectionHeroJob?.cancel()
         collectionHeroRequestKey = nextRequestKey
-        cachedCollectionHeroItems = emptyList()
+        // Keep the last persisted hero visible while refreshing. Clearing this list here
+        // made an offline launch lose the fallback before the network request could fail.
         publishCurrentState(
             isLoading = _uiState.value.isLoading,
             requestKey = requestKey,
