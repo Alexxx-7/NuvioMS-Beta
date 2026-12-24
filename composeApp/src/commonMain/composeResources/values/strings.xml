@@ -2697,4 +2697,16 @@
     </plurals>
     <string name="player_android_libmpv_output_gpu_next_desc">Modern libmpv renderer with higher quality processing.</string>
     <string name="player_android_libmpv_output_gpu_desc">Compatibility renderer for devices that have issues with GPU next.</string>
+
+    <string name="settings_advanced_clear_artwork_cache">Clear artwork and details cache</string>
+    <string name="settings_advanced_clear_artwork_cache_description">Remove saved posters, backdrops, logos, and cached catalog details. Matched media stays in your library.</string>
+    <string name="settings_advanced_clear_artwork_cache_done">Artwork and details cache cleared</string>
+    <string name="settings_advanced_clear_artwork_cache_confirm">This removes cached posters, playback backdrops, Art Font images, home catalog snapshots, and details data. Your local videos, Matched items, and Saved library will remain.</string>
+    <string name="settings_advanced_clear_subtitle_cache">Clear subtitle cache</string>
+    <string name="settings_advanced_clear_subtitle_cache_description">Remove downloaded external subtitle files saved for offline playback.</string>
+    <string name="settings_advanced_clear_subtitle_cache_done">Subtitle cache cleared</string>
+    <string name="settings_advanced_clear_subtitle_cache_confirm">This removes locally cached subtitle files, including downloaded OpenSubtitles and add-on subtitles. Your video files and subtitle preferences will remain.</string>
+    <string name="settings_cache_clear_title">Clear cache?</string>
+    <string name="settings_cache_clear_cancel">Cancel</string>
+    <string name="settings_cache_clear_confirm">Clear cache</string>
 </resources>
