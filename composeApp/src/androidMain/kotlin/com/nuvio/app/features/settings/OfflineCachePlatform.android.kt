@@ -4,7 +4,6 @@ import android.content.Context
 import coil3.SingletonImageLoader
 import com.nuvio.app.features.player.SubtitleFileCache
 import com.nuvio.app.features.player.PlayerTrackPreferenceStorage
-import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
