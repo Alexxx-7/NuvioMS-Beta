@@ -86,6 +86,7 @@ import com.nuvio.app.features.downloads.DownloadsRepository
 import com.nuvio.app.features.downloads.DownloadStatus
 import com.nuvio.app.features.home.HomeCatalogSection
 import com.nuvio.app.features.home.MetaPreview
+import com.nuvio.app.features.home.OfflineMetadataCache
 import com.nuvio.app.features.home.components.HomeEmptyStateCard
 import com.nuvio.app.features.servers.ServerRepository
 import com.nuvio.app.features.home.components.HomePosterCard
@@ -198,7 +199,7 @@ fun LibraryScreen(
         )
     }
 
-    var localMediaMatches by remember { mutableStateOf<Map<String, List<MetaPreview>>>(emptyMap()) }
+    var localMediaMatches by remember { mutableStateOf(OfflineMetadataCache.loadMatchedMedia()) }
     var localMediaError by remember { mutableStateOf<String?>(null) }
     var localMediaRefresh by remember { mutableStateOf(0) }
     var localMediaSearchQuery by rememberSaveable { mutableStateOf("") }
@@ -373,6 +374,7 @@ fun LibraryScreen(
             }.awaitAll().toMap()
         }
         localMediaMatches = localMediaMatches + matches
+        OfflineMetadataCache.saveMatchedMedia(localMediaMatches)
 
         // Matching Your Media is metadata-only. Saving to the user's Saved library
         // must remain an explicit action from the "Add to Library" control.
