@@ -3,6 +3,7 @@ package com.nuvio.app
 import android.app.Application
 import android.os.Build
 import coil3.ImageLoader
+import coil3.disk.DiskCache
 import coil3.SingletonImageLoader
 import coil3.gif.AnimatedImageDecoder
 import coil3.gif.GifDecoder
@@ -30,6 +31,13 @@ class NuvioApplication : Application(), SingletonImageLoader.Factory {
         return ImageLoader.Builder(context)
             .crossfade(false)
             .diskCachePolicy(CachePolicy.ENABLED)
+            // Keep artwork outside cacheDir so Android's Clear cache action does not erase offline posters.
+            .diskCache {
+                DiskCache.Builder()
+                    .directory(context.filesDir.resolve("nuvio_artwork_cache"))
+                    .maxSizeBytes(256L * 1024L * 1024L)
+                    .build()
+            }
             .memoryCachePolicy(CachePolicy.ENABLED)
             .components {
                 add(CustomPosterFallbackInterceptor())
@@ -42,6 +50,17 @@ class NuvioApplication : Application(), SingletonImageLoader.Factory {
                             HttpClient(OkHttp) {
                                 engine {
                                     addInterceptor(NetworkErrorInterceptor())
+                                    // Artwork is safe to retain for offline browsing; Coil still enforces its 256 MiB disk bound.
+                                    addInterceptor { chain ->
+                                        val response = chain.proceed(chain.request())
+                                        if (response.isSuccessful) {
+                                            response.newBuilder()
+                                                .header("Cache-Control", "public, max-age=31536000")
+                                                .build()
+                                        } else {
+                                            response
+                                        }
+                                    }
                                 }
                             }
                         },
