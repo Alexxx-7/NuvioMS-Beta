@@ -1546,14 +1546,14 @@ internal fun MainAppContent(
                         actions = { isTabletLayout ->
                             AppTabActions(
                                 onCatalogClick = onCatalogClick,
-                                onPosterClick = navController::openPreview,
+                                onPosterClick = { meta -> coroutineScope.launch { navController.openMeta(meta) } },
                                 onPosterLongClick = { meta ->
                                     openPosterActions(PosterActionTarget(preview = meta))
                                 },
                                 onLibraryPosterClick = { item ->
-                                    navController.navigate(
-                                        DetailRoute(type = item.type, id = item.id, title = item.name),
-                                    )
+                                    coroutineScope.launch {
+                                        navController.openMeta(item.toMetaPreview())
+                                    }
                                 },
                                 onLibraryPosterLongClick = { item, section ->
                                     openPosterActions(

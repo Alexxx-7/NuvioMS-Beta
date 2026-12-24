@@ -65,6 +65,39 @@ class OpenPreviewNavigationTest {
     }
 
     @Test
+    fun tmdbAndImdbIdsForTheCurrentTitleAreTreatedAsTheSameDetail() = runTest {
+        val previous = DetailRoute(type = "movie", id = "tt0848228", title = "The Avengers")
+        val currentTmdbRoute = DetailRoute(type = "movie", id = "tmdb:1726", title = "Iron Man")
+        val backStack = NavBackStack<NavKey>(previous, currentTmdbRoute)
+        val navigator = NuvioNavigator(backStack)
+
+        navigator.openMeta(
+            MetaPreview(id = "tt0371746", type = "movie", name = "Iron Man"),
+            tmdbToImdb = { _, _ -> "tt0371746" },
+        )
+
+        assertEquals(listOf<NavKey>(previous, currentTmdbRoute), backStack.toList())
+    }
+
+    @Test
+    fun tmdbSeriesAndImdbSearchResultOpenTheSameCanonicalDetailRoute() = runTest {
+        val backStack = NavBackStack<NavKey>()
+        val navigator = NuvioNavigator(backStack)
+
+        navigator.openMeta(
+            MetaPreview(id = "tmdb:1396", type = "series", name = "Breaking Bad"),
+            tmdbToImdb = { tmdbId, type ->
+                if (tmdbId == 1396 && type == "series") "tt0903747" else null
+            },
+        )
+
+        assertEquals(
+            listOf<NavKey>(DetailRoute(type = "series", id = "tt0903747", title = "Breaking Bad")),
+            backStack.toList(),
+        )
+    }
+
+    @Test
     fun collectionClickOnAnotherTmdbTitlePushesTheResolvedRoute() = runTest {
         val backStack = NavBackStack<NavKey>(ironMan)
         val navigator = NuvioNavigator(backStack)

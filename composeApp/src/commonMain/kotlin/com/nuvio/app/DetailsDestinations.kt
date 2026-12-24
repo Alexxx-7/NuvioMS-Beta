@@ -11,6 +11,7 @@ import com.nuvio.app.features.details.MetaDetailsScreen
 import com.nuvio.app.features.details.PersonDetailScreen
 import com.nuvio.app.features.details.TmdbEntityBrowseScreen
 import com.nuvio.app.features.home.MetaPreview
+import com.nuvio.app.features.servers.ServerCatalog
 import com.nuvio.app.features.tmdb.TmdbEntityKind
 import com.nuvio.app.features.tmdb.TmdbService
 import com.nuvio.app.navigation.DetailRoute
@@ -55,14 +56,29 @@ internal suspend fun NuvioNavigator.openMeta(
         TmdbService.tmdbToImdb(tmdbId = tmdbId, mediaType = mediaType)
     },
 ) {
-    if (isShowingDetailFor(preview)) return
-    val resolvedId = if (preview.id.startsWith("tmdb:")) {
-        preview.id.removePrefix("tmdb:").toIntOrNull()
-            ?.let { tmdbToImdb(it, preview.type) }
-            ?: preview.id
-    } else {
-        preview.id
+    if (ServerCatalog.collectionTarget(preview) != null) {
+        openPreview(preview)
+        return
     }
+
+    suspend fun canonicalId(id: String): String {
+        val tmdbId = id.takeIf { it.startsWith("tmdb:", ignoreCase = true) }
+            ?.substringAfter(':')
+            ?.substringBefore(':')
+            ?.toIntOrNull()
+            ?: return id
+        return tmdbToImdb(tmdbId, preview.type)
+            ?.takeIf(String::isNotBlank)
+            ?: id
+    }
+
+    val resolvedId = canonicalId(preview.id)
+    val current = currentRoute as? DetailRoute
+    if (current != null && current.type == preview.type) {
+        val currentResolvedId = canonicalId(current.id)
+        if (currentResolvedId == resolvedId) return
+    }
+
     openPreview(preview.copy(id = resolvedId))
 }
 
