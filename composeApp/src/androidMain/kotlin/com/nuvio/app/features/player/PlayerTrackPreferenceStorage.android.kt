@@ -74,6 +74,28 @@ internal actual object PlayerTrackPreferenceStorage {
         }?.apply()
     }
 
+    actual fun clearCachedAddonSubtitleSelections() {
+        val prefs = preferences ?: return
+        val editor = prefs.edit()
+        val prefix = "$addonSubtitleUrlKey|"
+        val suffix = "_${com.nuvio.app.features.profiles.ProfileRepository.activeProfileId}"
+        prefs.all.forEach { (key, value) ->
+            if (key.startsWith(prefix) && key.endsWith(suffix) && value is String && value.startsWith("content://")) {
+                val contentId = key.removePrefix(prefix).removeSuffix(suffix)
+                listOf(
+                    subtitleTypeKey,
+                    subtitleLanguageKey,
+                    subtitleNameKey,
+                    subtitleTrackIdKey,
+                    addonSubtitleIdKey,
+                    addonSubtitleUrlKey,
+                    addonSubtitleAddonNameKey,
+                ).forEach { field -> editor.remove(scopedKey(field, contentId)) }
+            }
+        }
+        editor.apply()
+    }
+
     actual fun loadSubtitleDelayMs(videoId: String): Int? {
         val id = videoId.normalizedStorageId() ?: return null
         val key = scopedKey(subtitleDelayMsKey, id)
