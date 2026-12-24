@@ -223,6 +223,17 @@ object HomeRepository {
         )
     }
 
+    fun clearOfflineMetadata() {
+        activeJob?.cancel()
+        activeJob = null
+        activeRequestKey = null
+        cachedSections = emptyMap()
+        cachedCollectionHeroItems = emptyList()
+        collectionHeroJob?.cancel()
+        collectionHeroJob = null
+        collectionHeroRequestKey = null
+    }
+
     fun clear() {
         activeJob?.cancel()
         activeJob = null
