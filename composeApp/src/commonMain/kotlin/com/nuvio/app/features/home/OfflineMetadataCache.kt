@@ -21,6 +21,8 @@ internal data class StoredMetaDetailsEntry(
 )
 
 internal object OfflineMetadataCache {
+    private var cachedDetailsEntries: Map<String, StoredMetaDetailsEntry>? = null
+
     private val json = Json {
         ignoreUnknownKeys = true
         encodeDefaults = true
@@ -55,11 +57,27 @@ internal object OfflineMetadataCache {
         entries[requestKey] = entry
         // Bound the persistent detail cache to the most recently updated 250 entries.
         val bounded = entries.entries.toList().takeLast(250).associate { it.toPair() }
+        cachedDetailsEntries = bounded
         encode("details_v1", bounded)
     }
 
+    fun clearHomeSections() {
+        HomeCatalogSettingsStorage.clearOfflinePayload("home_sections_v1")
+    }
+
+    fun clearCollectionHeroItems() {
+        HomeCatalogSettingsStorage.clearOfflinePayload("collection_hero_v1")
+    }
+
+    fun clearDetails() {
+        cachedDetailsEntries = emptyMap()
+        HomeCatalogSettingsStorage.clearOfflinePayload("details_v1")
+    }
+
     private fun loadDetailsEntries(): Map<String, StoredMetaDetailsEntry> =
-        decode("details_v1", emptyMap())
+        cachedDetailsEntries ?: decode("details_v1", emptyMap()).also {
+            cachedDetailsEntries = it
+        }
 
     private inline fun <reified T> decode(key: String, fallback: T): T {
         val payload = HomeCatalogSettingsStorage.loadOfflinePayload(key) ?: return fallback
