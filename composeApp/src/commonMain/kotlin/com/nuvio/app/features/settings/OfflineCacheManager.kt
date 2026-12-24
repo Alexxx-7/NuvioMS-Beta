@@ -9,6 +9,7 @@ import com.nuvio.app.features.home.HomeCatalogSettingsStorage
 internal object OfflineCacheManager {
     suspend fun clearArtworkAndMetadata() {
         HomeCatalogSettingsStorage.clearOfflinePayload("home_sections_v1")
+        HomeCatalogSettingsStorage.clearOfflinePayload("collection_hero_v1")
         HomeCatalogSettingsStorage.clearOfflinePayload("details_v1")
         OfflineCachePlatform.clearArtworkCache()
     }
