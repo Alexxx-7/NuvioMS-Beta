@@ -58,10 +58,11 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
 ) {
     val runtime = this
     val requestExternalSubtitle = PlayerExternalSubtitlePicker { subtitle ->
-        externalSubtitles = (externalSubtitles.filterNot { it.url == subtitle.url } + subtitle)
+        val subtitleUrl = subtitle.url ?: return@PlayerExternalSubtitlePicker
+        externalSubtitles = (externalSubtitles.filterNot { it.url == subtitleUrl } + subtitle)
         val selected = AddonSubtitle(
-            id = subtitle.url,
-            url = subtitle.url,
+            id = subtitleUrl,
+            url = subtitleUrl,
             language = subtitle.language,
             display = subtitle.name ?: "External subtitle",
             addonName = "Local file",
@@ -686,10 +687,11 @@ private fun PlayerScreenRuntime.RenderPlayerModals(displayedPositionMs: Long) {
         },
     )
     val requestExternalSubtitle = PlayerExternalSubtitlePicker { subtitle ->
-        externalSubtitles = (externalSubtitles.filterNot { it.url == subtitle.url } + subtitle)
+        val subtitleUrl = subtitle.url ?: return@PlayerExternalSubtitlePicker
+        externalSubtitles = (externalSubtitles.filterNot { it.url == subtitleUrl } + subtitle)
         val selected = AddonSubtitle(
-            id = subtitle.url,
-            url = subtitle.url,
+            id = subtitleUrl,
+            url = subtitleUrl,
             language = subtitle.language,
             display = subtitle.name ?: "External subtitle",
             addonName = "Local file",
