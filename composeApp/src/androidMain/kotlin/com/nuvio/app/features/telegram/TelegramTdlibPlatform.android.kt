@@ -178,7 +178,7 @@ object TelegramTdlibPlatform {
                 put("name", preview.name)
                 put("originalTitle", preview.originalTitle.orEmpty())
                 put("alternativeTitles", JSONArray().apply {
-                    preview.alternativeTitles.forEach(::put)
+                    preview.alternativeTitles.forEach { put(it) }
                 })
                 put("poster", preview.poster.orEmpty())
                 put("releaseInfo", preview.releaseInfo.orEmpty())
