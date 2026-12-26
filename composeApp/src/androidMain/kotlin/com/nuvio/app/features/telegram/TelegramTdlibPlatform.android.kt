@@ -19,6 +19,13 @@ import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import java.io.File
+import java.util.concurrent.ConcurrentHashMap
+import com.nuvio.app.features.library.LocalMediaPlatform
 
 /**
  * Android-only personal-account Telegram engine.
@@ -64,6 +71,9 @@ object TelegramTdlibPlatform {
     private var indexedChatId: Long? = null
     private var indexRequestGeneration: Int = 0
     private var publicSearchGeneration: Int = 0
+    private val telegramImportScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val importingTelegramFiles = ConcurrentHashMap.newKeySet<Int>()
+    private val importedTelegramFiles = ConcurrentHashMap.newKeySet<Int>()
 
     fun initialize(context: Context) {
         appContext = context.applicationContext
@@ -414,6 +424,7 @@ object TelegramTdlibPlatform {
             else -> TelegramDownloadState.STARTING
         }
         mutableDownloads.value = mutableDownloads.value + (file.id to status)
+        val video = mutableVideos.value.firstOrNull { it.fileId == file.id }
         mutableVideos.value = mutableVideos.value.map {
             if (it.fileId == file.id) it.copy(
                 localPath = localPath.takeIf(String::isNotBlank),
@@ -421,6 +432,33 @@ object TelegramTdlibPlatform {
                 downloadedPrefixBytes = file.local?.downloadedPrefixSize ?: 0L,
                 totalBytes = file.size,
             ) else it
+        }
+        if (
+            status == TelegramDownloadState.COMPLETE &&
+            video != null &&
+            localPath.isNotBlank() &&
+            file.id !in importedTelegramFiles &&
+            importingTelegramFiles.add(file.id)
+        ) {
+            telegramImportScope.launch {
+                val importedUri = runCatching {
+                    LocalMediaPlatform.importTelegramDownload(File(localPath), video.fileName)
+                }.getOrNull()
+                if (!importedUri.isNullOrBlank()) {
+                    importedTelegramFiles.add(file.id)
+                    mutableVideos.value = mutableVideos.value.map {
+                        if (it.fileId == file.id) it.copy(importedUri = importedUri) else it
+                    }
+                    mutablePublicSearch.value = mutablePublicSearch.value.copy(
+                        results = mutablePublicSearch.value.results.map { item ->
+                            if (item.video.fileId == file.id) {
+                                item.copy(video = item.video.copy(importedUri = importedUri))
+                            } else item
+                        },
+                    )
+                }
+                importingTelegramFiles.remove(file.id)
+            }
         }
         TelegramLocalStreamServer.notifyFileChanged()
     }
@@ -591,6 +629,7 @@ data class TelegramVideoEntry(
     val downloadedBytes: Long = 0L,
     val downloadedPrefixBytes: Long = 0L,
     val totalBytes: Long = 0L,
+    val importedUri: String? = null,
 )
 
 data class TelegramPublicSearchResult(
