@@ -58,7 +58,7 @@ class TelegramMediaMatchScorerTest {
     fun acceptsCloseTitleWithCorrectYear() {
         val ranked = TelegramMediaMatchScorer.rank(
             LocalMediaFilenameHint("The Matrix", 1999),
-            listOf(preview("1", "The Matrix Reloaded", year = "2003")),
+            listOf(preview("1", "The Matrix Reloaded", year = "1999")),
             aliasesById = mapOf("1" to listOf("The Matrix")),
         )
         assertEquals("1", ranked.single().preview.id)
