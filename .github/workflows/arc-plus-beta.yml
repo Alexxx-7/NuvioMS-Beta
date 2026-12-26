@@ -16,8 +16,8 @@ permissions:
   actions: read
 
 concurrency:
-  group: arc-plus-beta-${{ github.ref }}-${{ github.sha }}
-  cancel-in-progress: false
+  group: arc-plus-beta-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   beta-apk:
