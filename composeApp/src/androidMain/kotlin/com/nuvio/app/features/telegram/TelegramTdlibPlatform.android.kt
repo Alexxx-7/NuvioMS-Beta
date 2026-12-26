@@ -26,6 +26,7 @@ import kotlinx.coroutines.launch
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import com.nuvio.app.features.library.LocalMediaPlatform
+import com.nuvio.app.features.library.LocalMediaFilenameParser
 
 /**
  * Android-only personal-account Telegram engine.
@@ -385,6 +386,31 @@ object TelegramTdlibPlatform {
             .sortedBy { it.title.lowercase() }
     }
 
+    private fun preferredImportFileName(video: TelegramVideoEntry): String {
+        if (LocalMediaFilenameParser.parse(video.fileName) != null) return video.fileName
+        val matched = mutableMatches.value[video.fileId] ?: return video.fileName
+        val hint = LocalMediaFilenameParser.parse(video.caption)
+        val extension = video.fileName.substringAfterLast('.', "")
+            .takeIf { it.length in 2..5 && it.all(Char::isLetterOrDigit) }
+            ?: return video.fileName
+        val base = when {
+            matched.type.equals("series", true) && hint?.isEpisode == true -> {
+                "${matched.name} S${hint.season!!.toString().padStart(2, '0')}E${hint.episode!!.toString().padStart(2, '0')}"
+            }
+            matched.type.equals("movie", true) -> {
+                "${matched.name} ${matched.releaseInfo?.take(4).orEmpty()}".trim()
+            }
+            else -> return video.fileName
+        }
+        val quality = Regex("""(?i)(2160p|1080p|720p|480p|4k)""")
+            .find(video.fileName)?.value
+        val safeBase = (base + quality?.let { " $it" }.orEmpty())
+            .replace(Regex("""[\\/:*?"<>|]"""), " ")
+            .replace(Regex("""\s+"""), " ")
+            .trim()
+        return "$safeBase.$extension"
+    }
+
     private fun videoEntry(message: TdApi.Message): TelegramVideoEntry? {
         val media = when (val content = message.content) {
             is TdApi.MessageVideo -> content.video?.let { video ->
@@ -450,7 +476,7 @@ object TelegramTdlibPlatform {
         ) {
             telegramImportScope.launch {
                 val importedUri = runCatching {
-                    LocalMediaPlatform.copyCompletedDownloadToYourMedia(File(localPath), video.fileName)
+                    LocalMediaPlatform.copyCompletedDownloadToYourMedia(File(localPath), preferredImportFileName(video))
                 }.getOrNull()
                 if (!importedUri.isNullOrBlank()) {
                     importedTelegramFiles.add(file.id)
