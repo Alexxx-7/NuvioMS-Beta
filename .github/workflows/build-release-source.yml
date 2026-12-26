@@ -1,0 +1,183 @@
+name: Build NuvioMS from published source ZIP
+
+on:
+  push:
+    branches:
+      - arc-plus-development
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: arc-plus-source-zip-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  beta-apk:
+    name: Build NuvioMS APK from published source ZIP
+    runs-on: ubuntu-latest
+    steps:
+      # The published ZIP is the pinned Beta 0.1 baseline. Overlay only application
+      # source changes committed on this development branch before building it.
+      - name: Checkout development source overlay
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Set up Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Checkout official mpv-android library source
+        uses: actions/checkout@v6
+        with:
+          repository: abdallahmehiz/mpv-android
+          ref: library
+          path: mpv-android-source
+
+      - name: Export upstream CI environment
+        working-directory: mpv-android-source
+        run: buildscripts/include/ci.sh export >> "$GITHUB_ENV"
+
+      - name: Cache upstream native dependencies
+        uses: actions/cache@v6
+        with:
+          path: gh-cache/
+          key: "prefix-${{ hashFiles('mpv-android-source/buildscripts/**.sh') }}"
+          restore-keys: "prefix-"
+          enableCrossOsArchive: true
+
+      - name: Install upstream build packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y autoconf pkg-config libtool ninja-build python3-pip gperf nasm
+          python3 -m pip install --break-system-packages --upgrade "meson>=1.11.0"
+
+      - name: Download SDK and prepare upstream dependency cache
+        working-directory: mpv-android-source
+        run: buildscripts/include/ci.sh install
+        env:
+          CACHE_MODE: "folder"
+          CACHE_FOLDER: "${{ github.workspace }}/gh-cache"
+
+      - name: Validate upstream mpv-android build inputs
+        run: |
+          test -x mpv-android-source/buildscripts/buildall.sh
+          test -s mpv-android-source/buildscripts/scripts/ffmpeg.sh
+          test -s mpv-android-source/buildscripts/scripts/mbedtls.sh
+
+      - name: Build HEVC-enabled libmpv Android AAR
+        run: bash "${GITHUB_WORKSPACE}/scripts/build-hevc-libmpv.sh"
+        env:
+          NUMBER_OF_PROCESSORS: 4
+
+
+      - name: Download published source archive
+        run: |
+          curl -L --fail --retry 3 \
+            -o source.zip \
+            https://github.com/Alexxx-7/NuvioMS-Beta/releases/download/NuvioMS-Beta/Nuvio-Beta-0.1-source.zip
+          unzip -q source.zip -d source
+          GRADLEW_PATH="$(find "$PWD/source" -type f -name gradlew -print -quit)"
+          if [ -z "$GRADLEW_PATH" ]; then
+            echo "Could not find gradlew in the published source archive."
+            find source -maxdepth 4 -type f | head -n 80
+            exit 1
+          fi
+          PROJECT_DIR="$(dirname "$GRADLEW_PATH")"
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+          echo "Source root: $PROJECT_DIR"
+          # The source archive does not carry the locally built HEVC runtime.
+          mkdir -p "$PROJECT_DIR/composeApp/libs"
+          cp "$GITHUB_WORKSPACE/composeApp/libs/mpv-android-hevc.aar" "$PROJECT_DIR/composeApp/libs/mpv-android-hevc.aar"
+          test -s "$PROJECT_DIR/composeApp/libs/mpv-android-hevc.aar"
+          # Keep the ZIP as the base, but apply tracked app-source changes from this
+          # branch so feature work cannot silently be omitted from the delivered APK.
+          git diff --binary NuvioMS-Beta..HEAD -- settings.gradle.kts androidApp/build.gradle.kts androidApp/src composeApp/build.gradle.kts composeApp/src > "$RUNNER_TEMP/source-overlay.patch"
+          if [ -s "$RUNNER_TEMP/source-overlay.patch" ]; then
+            git -C "$PROJECT_DIR" apply --check "$RUNNER_TEMP/source-overlay.patch"
+            git -C "$PROJECT_DIR" apply "$RUNNER_TEMP/source-overlay.patch"
+            echo "Applied development source overlay from $(git rev-parse --short HEAD)"
+          else
+            echo "No application source changes to overlay."
+          fi
+          # The published source archive omits the feature-policy expect/actual files.
+          # Restore the exact files from the source release tag before compiling.
+          POLICY_DIR="$PROJECT_DIR/composeApp/src/commonMain/kotlin/com/nuvio/app/core/build"
+          ANDROID_POLICY_DIR="$PROJECT_DIR/composeApp/src/androidFull/kotlin/com/nuvio/app/core/build"
+          mkdir -p "$POLICY_DIR" "$ANDROID_POLICY_DIR"
+          curl -L --fail --retry 3 \
+            -o "$POLICY_DIR/AppFeaturePolicy.kt" \
+            https://raw.githubusercontent.com/Alexxx-7/NuvioMS-Beta/NuvioMS-Beta/composeApp/src/commonMain/kotlin/com/nuvio/app/core/build/AppFeaturePolicy.kt
+          curl -L --fail --retry 3 \
+            -o "$ANDROID_POLICY_DIR/AppFeaturePolicy.android.kt" \
+            https://raw.githubusercontent.com/Alexxx-7/NuvioMS-Beta/NuvioMS-Beta/composeApp/src/androidFull/kotlin/com/nuvio/app/core/build/AppFeaturePolicy.android.kt
+          echo "Restored feature policy files:"
+          sha256sum "$POLICY_DIR/AppFeaturePolicy.kt" "$ANDROID_POLICY_DIR/AppFeaturePolicy.android.kt"
+          # Keep the debug beta APK compatible with the target ARM64 tablet while
+          # excluding unused emulator/32-bit native binaries to reduce download size.
+          ANDROID_BUILD_FILE="$PROJECT_DIR/androidApp/build.gradle.kts"
+          python3 - "$ANDROID_BUILD_FILE" <<'PY'
+          import pathlib, sys
+          p = pathlib.Path(sys.argv[1])
+          s = p.read_text()
+          needle = '    defaultConfig {'
+          replacement = '''    defaultConfig {
+                  ndk {
+                      abiFilters += setOf("arm64-v8a")
+                  }'''
+          if 'abiFilters += setOf("arm64-v8a")' not in s:
+              if needle not in s:
+                  raise SystemExit("Could not locate defaultConfig to apply ARM64 APK size optimization")
+              s = s.replace(needle, replacement, 1)
+              p.write_text(s)
+          print("Configured ARM64-only beta APK")
+          PY
+          echo "Checking feature policy source in the published ZIP:"
+          POLICY_FILE="$PROJECT_DIR/composeApp/src/commonMain/kotlin/com/nuvio/app/core/build/AppFeaturePolicy.kt"
+          if [ -f "$POLICY_FILE" ]; then
+            echo "FOUND: $POLICY_FILE"
+            sha256sum "$POLICY_FILE"
+            sed -n '1,80p' "$POLICY_FILE"
+          else
+            echo "MISSING: $POLICY_FILE"
+            find "$PROJECT_DIR/composeApp/src" -iname '*FeaturePolicy*' -o -iname '*TrailerPlaybackMode*' | head -n 40
+          fi
+
+      - name: Prepare runtime properties
+        working-directory: ${{ env.PROJECT_DIR }}
+        env:
+          LOCAL_PROPERTIES_BASE64: ${{ secrets.NUVIO_LOCAL_PROPERTIES_BASE64 }}
+        run: |
+          if [ -n "$LOCAL_PROPERTIES_BASE64" ]; then
+            printf '%s' "$LOCAL_PROPERTIES_BASE64" | base64 --decode > local.properties
+          else
+            touch local.properties
+          fi
+
+      - name: Build Android beta APK
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: |
+          chmod +x ./gradlew
+          ./gradlew :androidApp:assembleFullDebug -Pnuvio.android.distribution=full -Pnuvio.ios.distribution=appstore --stacktrace
+
+      - name: Verify APK
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: |
+          APK="androidApp/build/outputs/apk/full/debug/androidApp-full-debug.apk"
+          test -s "$APK"
+          sha256sum "$APK"
+
+      - name: Upload NuvioMS source ZIP beta APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: nuvioms-source-zip-beta-apk
+          path: ${{ env.PROJECT_DIR }}/androidApp/build/outputs/apk/full/debug/androidApp-full-debug.apk
+          if-no-files-found: error
+          retention-days: 14

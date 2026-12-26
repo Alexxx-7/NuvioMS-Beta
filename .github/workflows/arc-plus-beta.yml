@@ -1,0 +1,196 @@
+name: NuvioMS Beta APK
+
+on:
+  push:
+    branches:
+      - arc-plus-development
+      - telegram-smart-search-library
+  workflow_dispatch:
+  workflow_run:
+    workflows: ["Build Telegram TDLib Android Runtime"]
+    types: [completed]
+    branches: [arc-plus-development]
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: arc-plus-beta-${{ github.ref }}-${{ github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  beta-apk:
+    name: Build NuvioMS optimized fullBenchmark APK
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Locate latest successful Telegram TDLib runtime
+        id: tdlib
+        if: github.event_name == 'push'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const runs = await github.rest.actions.listWorkflowRuns({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              workflow_id: "telegram-tdlib.yml",
+              branch: "arc-plus-development",
+              status: "success",
+              per_page: 20
+            });
+            const run = runs.data.workflow_runs.find(item => item.head_sha !== context.sha);
+            if (!run) core.setFailed("No earlier successful Telegram TDLib runtime build was found.");
+            else core.setOutput("run_id", String(run.id));
+
+      - name: Download and stage Telegram TDLib runtime
+        if: (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success') || (github.event_name == 'push' && steps.tdlib.outputs.run_id != '')
+        uses: actions/download-artifact@v4
+        with:
+          name: nuvioms-telegram-tdlib-arm64
+          run-id: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.id || steps.tdlib.outputs.run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: ${{ runner.temp }}/tdlib-artifact
+      - name: Install Telegram runtime into Android source set
+        if: (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success') || (github.event_name == 'push' && steps.tdlib.outputs.run_id != '')
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive="$(find "${RUNNER_TEMP}/tdlib-artifact" -name tdlib.zip -print -quit)"
+          test -n "$archive"
+          mkdir -p "${RUNNER_TEMP}/tdlib-unpacked"
+          unzip -q "$archive" -d "${RUNNER_TEMP}/tdlib-unpacked"
+          java_dir="$(find "${RUNNER_TEMP}/tdlib-unpacked" -type f -path '*/org/drinkless/tdlib/Client.java' -print -quit | xargs -r dirname)"
+          test -n "$java_dir"
+          mkdir -p composeApp/src/androidMain/java/org/drinkless/tdlib
+          cp "$java_dir"/*.java composeApp/src/androidMain/java/org/drinkless/tdlib/
+          native_dir="composeApp/src/androidMain/jniLibs/arm64-v8a"
+          mkdir -p "$native_dir"
+          find "${RUNNER_TEMP}/tdlib-unpacked" -type f -name '*.so' -exec cp -t "$native_dir" {} +
+          test -s "$native_dir/libtdjni.so"
+
+          # Compile the official Java API into a JAR; Kotlin source roots do not
+          # compile Java files, so source staging alone leaves R8 with missing classes.
+          android_jar="$(find "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/platforms" -name android.jar | sort -V | tail -n 1)"
+          test -s "$android_jar"
+          classes_dir="${RUNNER_TEMP}/tdlib-classes"
+          mkdir -p "$classes_dir" composeApp/build/generated/tdlib
+          annotation_jar="${RUNNER_TEMP}/androidx-annotation.jar"
+          curl --fail --location --silent --show-error "https://dl.google.com/dl/android/maven2/androidx/annotation/annotation-jvm/1.9.1/annotation-jvm-1.9.1.jar" -o "$annotation_jar"
+          test -s "$annotation_jar"
+          javac --release 8 -cp "$android_jar:$annotation_jar" -d "$classes_dir" "$java_dir"/*.java
+          jar cf composeApp/build/generated/tdlib/tdlib.jar -C "$classes_dir" .
+          test -s composeApp/build/generated/tdlib/tdlib.jar
+          echo "Staged TDLib Java API JAR and native libraries:"
+          ls -lh composeApp/build/generated/tdlib/tdlib.jar "$native_dir"/*.so
+
+      - name: Set up Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Checkout official mpv-android library source
+        uses: actions/checkout@v6
+        with:
+          repository: abdallahmehiz/mpv-android
+          ref: library
+          path: mpv-android-source
+
+      - name: Export upstream CI environment
+        working-directory: mpv-android-source
+        run: buildscripts/include/ci.sh export >> "$GITHUB_ENV"
+
+      - name: Cache upstream native dependencies
+        uses: actions/cache@v6
+        with:
+          path: gh-cache/
+          key: "prefix-${{ hashFiles('mpv-android-source/buildscripts/**.sh') }}"
+          restore-keys: "prefix-"
+          enableCrossOsArchive: true
+
+      - name: Install upstream build packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y autoconf pkg-config libtool ninja-build python3-pip gperf nasm
+          python3 -m pip install --break-system-packages --upgrade "meson>=1.11.0"
+
+      - name: Download SDK and prepare upstream dependency cache
+        working-directory: mpv-android-source
+        run: buildscripts/include/ci.sh install
+        env:
+          CACHE_MODE: "folder"
+          CACHE_FOLDER: "${{ github.workspace }}/gh-cache"
+
+      - name: Validate upstream mpv-android build inputs
+        run: |
+          test -x mpv-android-source/buildscripts/buildall.sh
+          test -s mpv-android-source/buildscripts/scripts/ffmpeg.sh
+          test -s mpv-android-source/buildscripts/scripts/mbedtls.sh
+
+      - name: Build HEVC-enabled libmpv runtime
+        run: bash "${GITHUB_WORKSPACE}/scripts/build-hevc-libmpv.sh"
+        env:
+          NUMBER_OF_PROCESSORS: 4
+
+      - name: Prepare runtime properties
+        env:
+          LOCAL_PROPERTIES_BASE64: ${{ secrets.NUVIO_LOCAL_PROPERTIES_BASE64 }}
+        run: |
+          if [ -n "$LOCAL_PROPERTIES_BASE64" ]; then
+            printf '%s' "$LOCAL_PROPERTIES_BASE64" | base64 --decode > local.properties
+            sed -i -E '/^[[:space:]]*(sdk\\.dir|NUVIO_RELEASE_STORE_FILE)[[:space:]]*=/d' local.properties
+          else
+            touch local.properties
+          fi
+
+          # Use Nuvio's documented public API by default. A complete custom
+          # backend supplied through NUVIO_LOCAL_PROPERTIES_BASE64 takes priority.
+          HAS_URL=$(grep -Eq '^[[:space:]]*NUVIO_SUPABASE_URL[[:space:]]*=[[:space:]]*https?://' local.properties && echo yes || echo no)
+          HAS_KEY=$(grep -Eq '^[[:space:]]*NUVIO_SUPABASE_ANON_KEY[[:space:]]*=[[:space:]]*[^[:space:]]+' local.properties && echo yes || echo no)
+          if [ "$HAS_URL" = "no" ] && [ "$HAS_KEY" = "no" ]; then
+            {
+              echo
+              echo "# Official Nuvio public client configuration"
+              echo "NUVIO_SUPABASE_URL=https://api.nuvio.tv"
+              echo "NUVIO_SUPABASE_ANON_KEY=sb_publishable_1Clq8rlTVACkdcZuqr6_AD__xUUC_EN"
+            } >> local.properties
+          fi
+
+      - name: Validate Nuvio account backend configuration
+        shell: bash
+        run: |
+          URL_PRESENT=$(grep -Eq '^[[:space:]]*NUVIO_SUPABASE_URL[[:space:]]*=[[:space:]]*https?://' local.properties && echo yes || echo no)
+          KEY_PRESENT=$(grep -Eq '^[[:space:]]*NUVIO_SUPABASE_ANON_KEY[[:space:]]*=[[:space:]]*[^[:space:]]+' local.properties && echo yes || echo no)
+          echo "Nuvio account backend URL configured: $URL_PRESENT"
+          echo "Nuvio account publishable key configured: $KEY_PRESENT"
+          if [ "$URL_PRESENT" != "yes" ] || [ "$KEY_PRESENT" != "yes" ]; then
+            echo "::error::Nuvio account login cannot work in this APK until NUVIO_SUPABASE_URL and NUVIO_SUPABASE_ANON_KEY are added to the NUVIO_LOCAL_PROPERTIES_BASE64 repository secret."
+            exit 1
+          fi
+
+      - name: Build Android beta APK
+        # Run Kotlin compilation in the Gradle JVM to avoid a second compiler
+        # daemon exhausting the hosted runner's memory. Reserve a single
+        # bounded heap for compilation and subsequent R8 shrinking.
+        run: ./gradlew :androidApp:assembleFullBenchmark -Pnuvio.android.distribution=full -Pnuvio.ios.distribution=appstore -Pkotlin.compiler.execution.strategy=in-process -Dorg.gradle.jvmargs="-Xmx5g -Dfile.encoding=UTF-8 -XX:MaxMetaspaceSize=1g" --max-workers=2 --stacktrace
+
+      - name: Verify APK
+        run: |
+          test -s androidApp/build/outputs/apk/full/benchmark/androidApp-full-benchmark.apk
+          sha256sum androidApp/build/outputs/apk/full/benchmark/androidApp-full-benchmark.apk
+          ls -lh androidApp/build/outputs/apk/full/benchmark/androidApp-full-benchmark.apk
+
+      - name: Upload NuvioMS beta APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: nuvioms-beta-optimized-apk
+          path: androidApp/build/outputs/apk/full/benchmark/androidApp-full-benchmark.apk
+          if-no-files-found: error
+          retention-days: 14
