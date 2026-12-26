@@ -1383,6 +1383,24 @@ object TmdbMetadataService {
         results
     }
 
+    private val alternativeTitlesCache = linkedMapOf<String, List<String>>()
+
+    suspend fun fetchAlternativeTitles(id: String, type: String): List<String> = withContext(Dispatchers.Default) {
+        val tmdbId = id.removePrefix("tmdb:").toIntOrNull() ?: return@withContext emptyList()
+        val mediaType = if (type.equals("series", true)) "tv" else "movie"
+        val cacheKey = "$mediaType:$tmdbId"
+        alternativeTitlesCache[cacheKey]?.let { return@withContext it }
+        val response = fetch<TmdbAlternativeTitlesResponse>(
+            endpoint = "$mediaType/$tmdbId/alternative_titles",
+        ) ?: return@withContext emptyList()
+        val aliases = (response.titles + response.results)
+            .mapNotNull { (it.title ?: it.name)?.trim()?.takeIf(String::isNotBlank) }
+            .distinctBy { it.lowercase() }
+        alternativeTitlesCache[cacheKey] = aliases
+        if (alternativeTitlesCache.size > 256) alternativeTitlesCache.remove(alternativeTitlesCache.keys.first())
+        aliases
+    }
+
     private val localMediaSearchCache = linkedMapOf<String, List<MetaPreview>>()
 
     private fun normalizeLocalMatchTitle(value: String): String =
@@ -2441,6 +2459,18 @@ private data class TmdbNetworkDetailsResponse(
     val homepage: String? = null,
     @SerialName("logo_path") val logoPath: String? = null,
     @SerialName("origin_country") val originCountry: String? = null,
+)
+
+@Serializable
+private data class TmdbAlternativeTitlesResponse(
+    val titles: List<TmdbAlternativeTitle> = emptyList(),
+    val results: List<TmdbAlternativeTitle> = emptyList(),
+)
+
+@Serializable
+private data class TmdbAlternativeTitle(
+    val title: String? = null,
+    val name: String? = null,
 )
 
 @Serializable
