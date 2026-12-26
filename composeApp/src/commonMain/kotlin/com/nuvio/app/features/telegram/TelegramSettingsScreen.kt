@@ -9,5 +9,14 @@ expect fun TelegramSettingsScreen(
 
 @Composable
 expect fun TelegramSearchScreen(
-    onPlayVideo: (sourceUrl: String, title: String, metaId: String, metaType: String, poster: String?) -> Unit,
+    onPlayVideo: (
+        sourceUrl: String,
+        title: String,
+        metaId: String,
+        metaType: String,
+        poster: String?,
+        sourceFilename: String,
+        seasonNumber: Int?,
+        episodeNumber: Int?,
+    ) -> Unit,
 )
