@@ -525,15 +525,20 @@ fun LibraryScreen(
                 )
             } else if (sourceMode == LibraryViewMode.TelegramSearch) {
                 TelegramSearchScreen(
-                    onPlayVideo = { sourceUrl, title, _, _, _ ->
+                    onPlayVideo = { sourceUrl, title, _, metaType, _, sourceFilename, season, episode ->
+                        val parsedHint = LocalMediaFilenameParser.parse(sourceFilename)
                         onLocalMediaPlay?.invoke(
                             LocalMediaEntry(
                                 uri = sourceUrl,
-                                displayName = title,
+                                displayName = sourceFilename,
                                 sizeBytes = null,
                                 modifiedAtMillis = null,
                                 mimeType = "video/*",
-                                hint = LocalMediaFilenameParser.parse(title),
+                                hint = parsedHint ?: LocalMediaFilenameHint(
+                                    title = title,
+                                    season = season,
+                                    episode = episode,
+                                ).takeIf { metaType.equals("series", true) },
                             ),
                         )
                     },
