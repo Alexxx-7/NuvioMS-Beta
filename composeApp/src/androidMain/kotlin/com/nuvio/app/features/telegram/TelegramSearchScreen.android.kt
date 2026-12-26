@@ -1,0 +1,404 @@
+package com.nuvio.app.features.telegram
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil3.compose.AsyncImage
+import com.nuvio.app.features.home.MetaPreview
+import com.nuvio.app.features.library.LocalMediaFilenameHint
+import com.nuvio.app.features.tmdb.TmdbMetadataService
+import kotlinx.coroutines.async
+import kotlinx.coroutines.launch
+
+@Composable
+actual fun TelegramSearchScreen(
+    onPlayVideo: (sourceUrl: String, title: String, metaId: String, metaType: String, poster: String?) -> Unit,
+) {
+    val auth by TelegramTdlibPlatform.state.collectAsStateWithLifecycle()
+    val searchState by TelegramTdlibPlatform.publicSearch.collectAsStateWithLifecycle()
+    val downloads by TelegramTdlibPlatform.downloads.collectAsStateWithLifecycle()
+    var query by remember { mutableStateOf("") }
+    var titleResults by remember { mutableStateOf<List<MetaPreview>>(emptyList()) }
+    var selectedTitle by remember { mutableStateOf<MetaPreview?>(null) }
+    var seasons by remember { mutableStateOf<List<com.nuvio.app.features.tmdb.TmdbSeriesSeasonOption>>(emptyList()) }
+    var episodes by remember { mutableStateOf<List<com.nuvio.app.features.tmdb.TmdbSeriesEpisodeOption>>(emptyList()) }
+    var selectedSeason by remember { mutableStateOf<Int?>(null) }
+    var selectedEpisode by remember { mutableStateOf<Int?>(null) }
+    var loadingTitles by remember { mutableStateOf(false) }
+    var loadingSeasons by remember { mutableStateOf(false) }
+    var loadingEpisodes by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+
+    val targetHint = remember(selectedTitle, selectedSeason, selectedEpisode) {
+        selectedTitle?.let { title ->
+            LocalMediaFilenameHint(
+                title = title.name,
+                year = if (title.type.equals("movie", true)) title.releaseInfo?.take(4)?.toIntOrNull() else null,
+                season = selectedSeason,
+                episode = selectedEpisode,
+            )
+        }
+    }
+    val rankedResults = remember(searchState.results, targetHint) {
+        val hint = targetHint ?: return@remember emptyList()
+        searchState.results.mapNotNull { result ->
+            val score = TelegramMediaMatchScorer.scoreFile(
+                target = hint,
+                fileName = result.video.fileName,
+                caption = result.video.caption,
+            ) ?: return@mapNotNull null
+            Triple(result, score, TelegramMediaMatchScorer.qualityScore(result.video.fileName))
+        }.sortedWith(
+            compareByDescending<Triple<TelegramPublicSearchResult, Int, Int>> { it.second }
+                .thenByDescending { it.third }
+                .thenByDescending { it.first.messageDate },
+        )
+    }
+
+    LazyColumn(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        item {
+            Text("Telegram Smart Search", style = MaterialTheme.typography.titleLarge)
+            Text(
+                "Search public Telegram channel posts globally. Your selected personal sources remain separate from this search.",
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
+
+        if (auth.status != TelegramAuthStatus.AUTHORIZED) {
+            item {
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("Connect your Telegram account", style = MaterialTheme.typography.titleMedium)
+                        Text("Sign in from Settings → Telegram to use Telegram's native public-post search and stream matched files.")
+                    }
+                }
+            }
+        } else {
+            item {
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    label = { Text("Search movies and series") },
+                    placeholder = { Text("Enter a title") },
+                )
+                Button(
+                    onClick = {
+                        val text = query.trim()
+                        if (text.isBlank()) return@Button
+                        loadingTitles = true
+                        error = null
+                        selectedTitle = null
+                        seasons = emptyList()
+                        episodes = emptyList()
+                        selectedSeason = null
+                        selectedEpisode = null
+                        TelegramTdlibPlatform.clearPublicSearch()
+                        scope.launch {
+                            val movieRequest = async {
+                                TmdbMetadataService.searchLocalMedia(text, null, false)
+                            }
+                            val seriesRequest = async {
+                                TmdbMetadataService.searchLocalMedia(text, null, true)
+                            }
+                            titleResults = (movieRequest.await() + seriesRequest.await())
+                                .distinctBy { it.type + ":" + it.id }
+                                .sortedByDescending { it.popularity ?: 0.0 }
+                            loadingTitles = false
+                            if (titleResults.isEmpty()) {
+                                error = "No TMDB titles found. Check your TMDB settings or try another title."
+                            }
+                        }
+                    },
+                    enabled = query.isNotBlank() && !loadingTitles,
+                ) {
+                    Text(if (loadingTitles) "Searching TMDB…" else "Search titles")
+                }
+            }
+
+            if (loadingTitles || loadingSeasons || loadingEpisodes || searchState.isLoading) {
+                item {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        CircularProgressIndicator(modifier = Modifier.size(20.dp))
+                        Text(
+                            when {
+                                loadingTitles -> "Finding TMDB titles…"
+                                loadingSeasons -> "Loading seasons…"
+                                loadingEpisodes -> "Loading episodes…"
+                                else -> "Searching public Telegram posts…"
+                            },
+                        )
+                    }
+                }
+            }
+
+            if (titleResults.isNotEmpty() && selectedTitle == null) {
+                item { Text("TMDB titles", style = MaterialTheme.typography.titleMedium) }
+                items(titleResults, key = { it.type + ":" + it.id }) { title ->
+                    Card(
+                        Modifier.fillMaxWidth().clickable {
+                            selectedTitle = title
+                            selectedSeason = null
+                            selectedEpisode = null
+                            episodes = emptyList()
+                            error = null
+                            if (title.type.equals("series", true)) {
+                                loadingSeasons = true
+                                scope.launch {
+                                    seasons = runCatching {
+                                        TmdbMetadataService.fetchSeriesSeasons(title.id)
+                                    }.getOrElse {
+                                        error = it.message ?: "Could not load seasons from TMDB"
+                                        emptyList()
+                                    }
+                                    loadingSeasons = false
+                                    if (seasons.isEmpty() && error == null) {
+                                        error = "No seasons were returned by TMDB."
+                                    }
+                                }
+                            } else {
+                                seasons = emptyList()
+                            }
+                        },
+                    ) {
+                        Row(
+                            Modifier.padding(10.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            AsyncImage(
+                                model = title.poster,
+                                contentDescription = title.name,
+                                modifier = Modifier.size(width = 64.dp, height = 96.dp),
+                                contentScale = ContentScale.Crop,
+                            )
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(title.name, style = MaterialTheme.typography.titleMedium)
+                                Text(
+                                    "${title.type} · ${title.releaseInfo.orEmpty()}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                )
+                                Text("Tap to select", style = MaterialTheme.typography.labelMedium)
+                            }
+                        }
+                    }
+                }
+            }
+
+            selectedTitle?.let { title ->
+                item {
+                    Card(Modifier.fillMaxWidth()) {
+                        Row(
+                            Modifier.padding(10.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            AsyncImage(
+                                model = title.poster,
+                                contentDescription = title.name,
+                                modifier = Modifier.size(width = 64.dp, height = 96.dp),
+                                contentScale = ContentScale.Crop,
+                            )
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(title.name, style = MaterialTheme.typography.titleMedium)
+                                Text("${title.type} · ${title.releaseInfo.orEmpty()}", style = MaterialTheme.typography.bodySmall)
+                                Button(onClick = {
+                                    selectedTitle = null
+                                    selectedSeason = null
+                                    selectedEpisode = null
+                                    episodes = emptyList()
+                                    TelegramTdlibPlatform.clearPublicSearch()
+                                }) { Text("Choose another title") }
+                            }
+                        }
+                    }
+                }
+
+                if (title.type.equals("series", true)) {
+                    item { Text("Choose season", style = MaterialTheme.typography.titleMedium) }
+                    items(seasons, key = { it.seasonNumber }) { season ->
+                        Card(
+                            Modifier.fillMaxWidth().clickable {
+                                selectedSeason = season.seasonNumber
+                                selectedEpisode = null
+                                loadingEpisodes = true
+                                scope.launch {
+                                    episodes = runCatching {
+                                        TmdbMetadataService.fetchSeasonEpisodes(title.id, season.seasonNumber)
+                                    }.getOrElse {
+                                        error = it.message ?: "Could not load this season's episodes"
+                                        emptyList()
+                                    }
+                                    loadingEpisodes = false
+                                }
+                            },
+                        ) {
+                            Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(season.name, modifier = Modifier.weight(1f))
+                                Text("${season.episodeCount} episodes", style = MaterialTheme.typography.bodySmall)
+                                if (selectedSeason == season.seasonNumber) Text("Selected", color = MaterialTheme.colorScheme.primary)
+                            }
+                        }
+                    }
+                    if (selectedSeason != null) {
+                        item { Text("Choose episode", style = MaterialTheme.typography.titleMedium) }
+                        items(episodes, key = { it.episodeNumber }) { episode ->
+                            Card(
+                                Modifier.fillMaxWidth().clickable {
+                                    selectedEpisode = episode.episodeNumber
+                                    TelegramTdlibPlatform.clearPublicSearch()
+                                },
+                            ) {
+                                Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text("E${episode.episodeNumber}", style = MaterialTheme.typography.titleSmall)
+                                    Text(episode.name, modifier = Modifier.weight(1f))
+                                    if (selectedEpisode == episode.episodeNumber) Text("Selected", color = MaterialTheme.colorScheme.primary)
+                                }
+                            }
+                        }
+                    }
+                }
+
+                val canSearch = title.type.equals("movie", true) ||
+                    (selectedSeason != null && selectedEpisode != null)
+                if (canSearch) {
+                    item {
+                        Button(
+                            onClick = {
+                                val searchQuery = if (title.type.equals("series", true)) {
+                                    "${title.name} S${selectedSeason!!.toString().padStart(2, '0')}E${selectedEpisode!!.toString().padStart(2, '0')}"
+                                } else {
+                                    listOfNotNull(title.name, title.releaseInfo?.take(4)).joinToString(" ")
+                                }
+                                error = null
+                                TelegramTdlibPlatform.searchPublicPosts(searchQuery)
+                            },
+                            enabled = !searchState.isLoading,
+                        ) {
+                            Text(if (searchState.isLoading) "Searching…" else "Search Telegram links")
+                        }
+                        if (title.type.equals("series", true)) {
+                            Text("Selected: S${selectedSeason} · E${selectedEpisode}", style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
+            }
+
+            if (searchState.freeSearchLimitReached) {
+                item {
+                    Text(
+                        "Telegram's free public-search allowance is exhausted. NuvioMS will not spend Telegram Stars.",
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+            }
+            if (!searchState.errorMessage.isNullOrBlank()) {
+                item { Text(searchState.errorMessage!!, color = MaterialTheme.colorScheme.error) }
+            }
+            if (searchState.results.isNotEmpty()) {
+                item {
+                    Text(
+                        "Matched links · ${rankedResults.size}",
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    Text(
+                        "Only files matching the selected title are shown. Series results must match the exact season and episode.",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+                items(rankedResults, key = { "${it.first.video.chatId}:${it.first.video.messageId}" }) { ranked ->
+                    val result = ranked.first
+                    val video = result.video
+                    val downloadState = downloads[video.fileId]
+                    Card(Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(video.fileName, style = MaterialTheme.typography.titleMedium)
+                            Text(result.sourceTitle, style = MaterialTheme.typography.bodySmall)
+                            if (video.caption.isNotBlank()) Text(video.caption, style = MaterialTheme.typography.bodySmall)
+                            Text(
+                                "Match ${ranked.second}% · ${when (ranked.third) { 4 -> "2160p / 4K"; 3 -> "1080p"; 2 -> "720p"; 1 -> "480p"; else -> "Quality unknown" }}",
+                                style = MaterialTheme.typography.labelMedium,
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Button(onClick = {
+                                    runCatching {
+                                        val streamUrl = TelegramTdlibPlatform.streamVideo(video.fileId)
+                                        onPlayVideo(
+                                            streamUrl,
+                                            selectedTitle?.name ?: video.fileName,
+                                            selectedTitle?.id ?: "",
+                                            selectedTitle?.type ?: "movie",
+                                            selectedTitle?.poster,
+                                        )
+                                    }.onFailure { error = it.message ?: "Could not start Telegram playback" }
+                                }) { Text("Play") }
+                                Button(
+                                    onClick = { TelegramTdlibPlatform.downloadVideo(video.fileId) },
+                                    enabled = downloadState != TelegramDownloadState.COMPLETE &&
+                                        downloadState != TelegramDownloadState.DOWNLOADING &&
+                                        downloadState != TelegramDownloadState.STARTING,
+                                ) {
+                                    Text(
+                                        when (downloadState) {
+                                            TelegramDownloadState.COMPLETE -> "Downloaded"
+                                            TelegramDownloadState.DOWNLOADING -> "Downloading"
+                                            TelegramDownloadState.STARTING -> "Preparing"
+                                            null -> "Download"
+                                        },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+                if (rankedResults.isEmpty()) {
+                    item { Text("No files passed the title and episode match checks.") }
+                }
+                if (!searchState.nextOffset.isNullOrBlank()) {
+                    item {
+                        Button(
+                            onClick = {
+                                TelegramTdlibPlatform.searchPublicPosts(
+                                    searchState.query,
+                                    searchState.nextOffset.orEmpty(),
+                                )
+                            },
+                            enabled = !searchState.isLoading,
+                        ) { Text("Load more results") }
+                    }
+                }
+            }
+        }
+
+        if (!error.isNullOrBlank()) item { Text(error!!, color = MaterialTheme.colorScheme.error) }
+        item { Spacer(Modifier.height(20.dp)) }
+    }
+}
