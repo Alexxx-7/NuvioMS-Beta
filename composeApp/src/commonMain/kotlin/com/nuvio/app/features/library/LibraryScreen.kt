@@ -95,6 +95,7 @@ import com.nuvio.app.features.home.components.HomePosterCard
 import com.nuvio.app.features.home.components.HomeSkeletonRow
 import com.nuvio.app.features.tmdb.TmdbMetadataService
 import com.nuvio.app.features.home.components.posterGridColumnCountForWidth
+import com.nuvio.app.features.telegram.TelegramSearchScreen
 import com.nuvio.app.features.profiles.ProfileRepository
 import com.nuvio.app.features.tracking.TrackingRefreshIntent
 import com.nuvio.app.features.watched.WatchedRepository
@@ -522,6 +523,21 @@ fun LibraryScreen(
                     },
                     onPlay = { onLocalMediaPlay?.invoke(it) },
                 )
+            } else if (sourceMode == LibraryViewMode.TelegramSearch) {
+                TelegramSearchScreen(
+                    onPlayVideo = { sourceUrl, title, _, _, _ ->
+                        onLocalMediaPlay?.invoke(
+                            LocalMediaEntry(
+                                uri = sourceUrl,
+                                displayName = title,
+                                sizeBytes = null,
+                                modifiedAtMillis = null,
+                                mimeType = "video/*",
+                                hint = LocalMediaFilenameParser.parse(title),
+                            ),
+                        )
+                    },
+                )
             } else if (sourceMode == LibraryViewMode.Cloud) {
                 cloudLibraryContent(
                     uiState = cloudUiState,
@@ -900,6 +916,11 @@ private fun LibrarySourceSwitch(
             label = "Your Media",
             selected = selectedMode == LibraryViewMode.LocalMedia,
             onClick = { onLocalMediaSelected(LibraryViewMode.LocalMedia) },
+        )
+        LibraryChip(
+            label = "Telegram Search",
+            selected = selectedMode == LibraryViewMode.TelegramSearch,
+            onClick = { onModeSelected(LibraryViewMode.TelegramSearch) },
         )
         if (showServers) {
             LibraryChip(
