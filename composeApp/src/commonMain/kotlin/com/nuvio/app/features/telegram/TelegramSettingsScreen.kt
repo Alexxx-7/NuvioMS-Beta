@@ -6,3 +6,8 @@ import androidx.compose.runtime.Composable
 expect fun TelegramSettingsScreen(
     onPlayVideo: (sourceUrl: String, title: String, metaId: String, metaType: String, poster: String?) -> Unit = { _, _, _, _, _ -> },
 )
+
+@Composable
+expect fun TelegramSearchScreen(
+    onPlayVideo: (sourceUrl: String, title: String, metaId: String, metaType: String, poster: String?) -> Unit,
+)
