@@ -46,28 +46,28 @@ object TelegramMediaMatchScorer {
         target: LocalMediaFilenameHint,
         fileName: String,
         caption: String = "",
-    ): Int? {
-        val parsed = LocalMediaFilenameParser.parse(fileName)
-            ?: LocalMediaFilenameParser.parse(caption)
-            ?: return null
+    ): Int? = listOfNotNull(
+        LocalMediaFilenameParser.parse(fileName),
+        LocalMediaFilenameParser.parse(caption),
+    ).distinct().mapNotNull { parsed ->
         if (target.isEpisode) {
             if (!parsed.isEpisode || parsed.season != target.season || parsed.episode != target.episode) {
-                return null
+                return@mapNotNull null
             }
         } else if (parsed.isEpisode) {
-            return null
+            return@mapNotNull null
         }
         val titleScore = titleSimilarity(target.title, parsed.title)
-        if (titleScore < MIN_TITLE_SCORE) return null
+        if (titleScore < MIN_TITLE_SCORE) return@mapNotNull null
         val yearAdjustment = when {
             target.year == null || parsed.year == null -> 0
             target.year == parsed.year -> 12
             kotlin.math.abs(target.year - parsed.year) == 1 -> -8
             else -> -24
         }
-        return (titleScore + yearAdjustment).coerceIn(0, 100)
+        (titleScore + yearAdjustment).coerceIn(0, 100)
             .takeIf { it >= MIN_ACCEPTED_SCORE }
-    }
+    }.maxOrNull()
 
     fun qualityScore(fileName: String): Int {
         val normalized = fileName.lowercase()
