@@ -30,6 +30,7 @@ object TelegramTdlibPlatform {
     private const val PREFS = "nuvio_telegram_secure"
     private const val DB_KEY = "tdlib_database_key"
     private const val MATCHES_KEY = "telegram_tmdb_matches"
+    private const val SELECTED_CHATS_KEY = "telegram_selected_personal_sources"
     private const val KEY_ALIAS = "com.nuvio.app.telegram.database"
     private const val DATABASE_FOLDER = "telegram/database"
     private const val FILES_FOLDER = "telegram/files"
@@ -45,6 +46,9 @@ object TelegramTdlibPlatform {
     private val mutableChats = MutableStateFlow<List<TelegramChatSummary>>(emptyList())
     val chats: StateFlow<List<TelegramChatSummary>> = mutableChats.asStateFlow()
 
+    private val mutableSelectedChats = MutableStateFlow<Set<Long>>(emptySet())
+    val selectedChats: StateFlow<Set<Long>> = mutableSelectedChats.asStateFlow()
+
     private val mutableVideos = MutableStateFlow<List<TelegramVideoEntry>>(emptyList())
     val videos: StateFlow<List<TelegramVideoEntry>> = mutableVideos.asStateFlow()
 
@@ -59,6 +63,43 @@ object TelegramTdlibPlatform {
     fun initialize(context: Context) {
         appContext = context.applicationContext
         loadMatches()
+        loadSelectedChats()
+    }
+
+    /** Personal sources are independent from public Telegram search providers. */
+    fun toggleSelectedChat(chatId: Long) {
+        require(chatId != 0L) { "Invalid Telegram source" }
+        mutableSelectedChats.value = mutableSelectedChats.value.toMutableSet().apply {
+            if (!add(chatId)) remove(chatId)
+        }
+        persistSelectedChats()
+    }
+
+    fun isChatSelected(chatId: Long): Boolean = chatId in mutableSelectedChats.value
+
+    private fun loadSelectedChats() {
+        val context = appContext ?: return
+        val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getString(SELECTED_CHATS_KEY, null) ?: return
+        val restored = runCatching {
+            val array = JSONArray(raw)
+            buildSet {
+                for (index in 0 until array.length()) {
+                    val chatId = array.optLong(index)
+                    if (chatId != 0L) add(chatId)
+                }
+            }
+        }.getOrDefault(emptySet())
+        mutableSelectedChats.value = restored
+    }
+
+    private fun persistSelectedChats() {
+        val context = appContext ?: return
+        val array = JSONArray()
+        mutableSelectedChats.value.sorted().forEach(array::put)
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putString(SELECTED_CHATS_KEY, array.toString())
+            .apply()
     }
 
     /** Stores the TMDB association locally; it never modifies the Telegram message. */
