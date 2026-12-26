@@ -397,7 +397,14 @@ object TelegramTdlibPlatform {
     }
 
     private fun preferredImportFileName(video: TelegramVideoEntry): String {
-        if (LocalMediaFilenameParser.parse(video.fileName) != null) return video.fileName
+        val filenameHint = LocalMediaFilenameParser.parse(video.fileName)
+        val filenameTitle = filenameHint?.title?.trim().orEmpty()
+        val genericFilename = filenameHint == null ||
+            filenameTitle.isBlank() ||
+            filenameTitle.all(Char::isDigit) ||
+            Regex("""(?i)^(video|file|movie|document|telegram video|media|clip|download)(?:\s+\d+)?$""")
+                .matches(filenameTitle)
+        if (!genericFilename) return video.fileName
         val matched = mutableMatches.value[video.fileId] ?: return video.fileName
         val hint = LocalMediaFilenameParser.parse(video.caption)
         val extension = video.fileName.substringAfterLast('.', "")
