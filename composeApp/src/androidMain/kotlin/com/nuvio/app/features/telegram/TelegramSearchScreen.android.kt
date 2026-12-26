@@ -31,6 +31,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.home.components.HomePosterCard
 import com.nuvio.app.features.library.LocalMediaFilenameHint
+import com.nuvio.app.features.library.LocalMediaFolderPicker
 import com.nuvio.app.features.tmdb.TmdbMetadataService
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
@@ -67,6 +68,7 @@ actual fun TelegramSearchScreen(
     var loadingSeasons by remember { mutableStateOf(false) }
     var loadingEpisodes by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    var sharedFolderPickerRequested by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(auth.status) {
@@ -118,6 +120,19 @@ actual fun TelegramSearchScreen(
                     )
                 }
             }
+            Button(onClick = { sharedFolderPickerRequested = true }) {
+                Text("Choose shared Your Media download folder")
+            }
+            Text(
+                "Completed Telegram downloads are copied into the same folder used by Your Media.",
+                style = MaterialTheme.typography.bodySmall,
+            )
+            LocalMediaFolderPicker(
+                pickerRequested = sharedFolderPickerRequested,
+                onPickerRequestHandled = { sharedFolderPickerRequested = false },
+                onScanResult = { },
+                onError = { error = it },
+            )
         }
 
         if (auth.status != TelegramAuthStatus.AUTHORIZED && !searchExpanded) {
