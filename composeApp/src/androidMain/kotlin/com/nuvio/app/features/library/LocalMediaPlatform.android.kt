@@ -263,7 +263,7 @@ actual fun LocalMediaFolderPicker(
             runCatching {
                 context.contentResolver.takePersistableUriPermission(
                     uri,
-                    Intent.FLAG_GRANT_READ_URI_PERMISSION,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
                 )
                 LocalMediaPlatform.rememberTreeUri(uri)
             }.onFailure { callback.second(it.message ?: "Folder access could not be saved") }
