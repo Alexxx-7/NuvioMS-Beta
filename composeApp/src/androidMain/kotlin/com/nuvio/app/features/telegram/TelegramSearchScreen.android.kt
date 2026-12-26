@@ -536,7 +536,14 @@ actual fun TelegramSearchScreen(
                                 )
                             }
                             Text(
-                                "Match ${ranked.second}% · ${when (ranked.third) { 4 -> "2160p / 4K"; 3 -> "1080p"; 2 -> "720p"; 1 -> "480p"; else -> "Quality unknown" }}",
+                                buildString {
+                                    append("Match ${ranked.second}% · ")
+                                    append(when (ranked.third) { 4 -> "2160p / 4K"; 3 -> "1080p"; 2 -> "720p"; 1 -> "480p"; else -> "Quality unknown" })
+                                    if (video.totalBytes > 0L) {
+                                        append(" · ")
+                                        append("%.1f MB".format(video.totalBytes / (1024.0 * 1024.0)))
+                                    }
+                                },
                                 style = MaterialTheme.typography.labelMedium,
                             )
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
