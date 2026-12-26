@@ -409,6 +409,7 @@ actual fun TelegramSearchScreen(
                             Modifier.fillMaxWidth().clickable {
                                 selectedSeason = season.seasonNumber
                                 selectedEpisode = null
+                                TelegramTdlibPlatform.clearPublicSearch()
                                 loadingEpisodes = true
                                 scope.launch {
                                     episodes = runCatching {
