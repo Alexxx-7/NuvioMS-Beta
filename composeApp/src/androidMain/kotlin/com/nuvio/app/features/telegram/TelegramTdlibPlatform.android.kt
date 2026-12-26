@@ -273,10 +273,12 @@ object TelegramTdlibPlatform {
         require(limit in 1..100) { "Search limit must be between 1 and 100" }
         val active = client ?: error("Connect your Telegram account first")
         val generation = ++publicSearchGeneration
-        mutablePublicSearch.value = TelegramPublicSearchState(
-            query = normalized,
-            isLoading = true,
-        )
+        val previousState = mutablePublicSearch.value
+        mutablePublicSearch.value = if (offset.isBlank()) {
+            TelegramPublicSearchState(query = normalized, isLoading = true)
+        } else {
+            previousState.copy(query = normalized, isLoading = true, errorMessage = null)
+        }
         active.send(TdApi.SearchPublicPosts(normalized, offset, limit, 0L)) { result ->
             if (generation != publicSearchGeneration) return@send
             when (result) {
