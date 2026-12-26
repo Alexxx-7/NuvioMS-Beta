@@ -401,6 +401,11 @@ object TelegramTdlibPlatform {
             is TdApi.MessageDocument -> content.caption.text
             else -> ""
         }
+        val totalBytes = when (val content = message.content) {
+            is TdApi.MessageVideo -> content.video?.video?.size ?: 0L
+            is TdApi.MessageDocument -> content.document?.document?.size ?: 0L
+            else -> 0L
+        }
         return TelegramVideoEntry(
             chatId = message.chatId,
             messageId = message.id,
@@ -408,6 +413,7 @@ object TelegramTdlibPlatform {
             fileName = media.second.ifBlank { "Telegram video" },
             durationSeconds = media.third,
             caption = caption,
+            totalBytes = totalBytes,
         )
     }
 
