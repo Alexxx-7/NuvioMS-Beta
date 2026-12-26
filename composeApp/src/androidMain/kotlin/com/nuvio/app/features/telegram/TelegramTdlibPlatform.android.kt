@@ -55,11 +55,15 @@ object TelegramTdlibPlatform {
     private val mutableDownloads = MutableStateFlow<Map<Int, TelegramDownloadState>>(emptyMap())
     val downloads: StateFlow<Map<Int, TelegramDownloadState>> = mutableDownloads.asStateFlow()
 
+    private val mutablePublicSearch = MutableStateFlow(TelegramPublicSearchState())
+    val publicSearch: StateFlow<TelegramPublicSearchState> = mutablePublicSearch.asStateFlow()
+
     private val mutableMatches = MutableStateFlow<Map<Int, MetaPreview>>(emptyMap())
     val matches: StateFlow<Map<Int, MetaPreview>> = mutableMatches.asStateFlow()
 
     private var indexedChatId: Long? = null
     private var indexRequestGeneration: Int = 0
+    private var publicSearchGeneration: Int = 0
 
     fun initialize(context: Context) {
         appContext = context.applicationContext
@@ -258,6 +262,76 @@ object TelegramTdlibPlatform {
         }
     }
 
+    /**
+     * Searches Telegram's native public-post index across public channels, not only
+     * the chats selected in the personal shelf. starCount is deliberately fixed at
+     * zero: NuvioMS never spends Telegram Stars on a search.
+     */
+    fun searchPublicPosts(query: String, offset: String = "", limit: Int = 50) {
+        val normalized = query.trim()
+        require(normalized.isNotBlank()) { "Enter a title to search" }
+        require(limit in 1..100) { "Search limit must be between 1 and 100" }
+        val active = client ?: error("Connect your Telegram account first")
+        val generation = ++publicSearchGeneration
+        mutablePublicSearch.value = TelegramPublicSearchState(
+            query = normalized,
+            isLoading = true,
+        )
+        active.send(TdApi.SearchPublicPosts(normalized, offset, limit, 0L)) { result ->
+            if (generation != publicSearchGeneration) return@send
+            when (result) {
+                is TdApi.FoundPublicPosts -> {
+                    val entries = result.messages.mapNotNull { message ->
+                        val video = videoEntry(message) ?: return@mapNotNull null
+                        addVideoIfSupported(message)
+                        TelegramPublicSearchResult(
+                            video = video,
+                            sourceTitle = mutableChats.value.firstOrNull { it.id == video.chatId }?.title
+                                ?: "Public Telegram channel",
+                            messageDate = message.date,
+                        )
+                    }.distinctBy { it.video.chatId to it.video.messageId }
+                    mutablePublicSearch.value = TelegramPublicSearchState(
+                        query = normalized,
+                        results = if (offset.isBlank()) entries else {
+                            (mutablePublicSearch.value.results + entries)
+                                .distinctBy { it.video.chatId to it.video.messageId }
+                        },
+                        nextOffset = result.nextOffset.takeIf(String::isNotBlank),
+                        isLoading = false,
+                        freeSearchLimitReached = result.areLimitsExceeded,
+                    )
+                    entries.map { it.video.chatId }.distinct().forEach { chatId ->
+                        active.send(TdApi.GetChat(chatId)) { chatResult ->
+                            if (chatResult is TdApi.Chat) {
+                                upsertChat(chatResult)
+                                val title = chatResult.title.orEmpty().ifBlank { "Public Telegram channel" }
+                                mutablePublicSearch.value = mutablePublicSearch.value.copy(
+                                    results = mutablePublicSearch.value.results.map { item ->
+                                        if (item.video.chatId == chatId) item.copy(sourceTitle = title) else item
+                                    },
+                                )
+                            }
+                        }
+                    }
+                }
+                is TdApi.Error -> mutablePublicSearch.value = mutablePublicSearch.value.copy(
+                    isLoading = false,
+                    errorMessage = result.message ?: "Telegram public search failed",
+                )
+                else -> mutablePublicSearch.value = mutablePublicSearch.value.copy(
+                    isLoading = false,
+                    errorMessage = "Telegram returned an unsupported search response",
+                )
+            }
+        }
+    }
+
+    fun clearPublicSearch() {
+        publicSearchGeneration++
+        mutablePublicSearch.value = TelegramPublicSearchState()
+    }
+
     /** Starts an explicit user-requested download; it never deletes the source Telegram message. */
     fun downloadVideo(fileId: Int) {
         require(fileId > 0) { "Invalid Telegram file" }
@@ -297,7 +371,7 @@ object TelegramTdlibPlatform {
             .sortedBy { it.title.lowercase() }
     }
 
-    private fun addVideoIfSupported(message: TdApi.Message) {
+    private fun videoEntry(message: TdApi.Message): TelegramVideoEntry? {
         val media = when (val content = message.content) {
             is TdApi.MessageVideo -> content.video?.let { video ->
                 Triple(video.video.id, video.fileName, video.duration)
@@ -307,13 +381,13 @@ object TelegramTdlibPlatform {
                     it.fileName.substringAfterLast('.', "").lowercase() in setOf("mp4", "mkv", "mov", "avi", "webm", "m4v")
             }?.let { Triple(it.document.id, it.fileName, 0) }
             else -> null
-        } ?: return
+        } ?: return null
         val caption = when (val content = message.content) {
             is TdApi.MessageVideo -> content.caption.text
             is TdApi.MessageDocument -> content.caption.text
             else -> ""
         }
-        val entry = TelegramVideoEntry(
+        return TelegramVideoEntry(
             chatId = message.chatId,
             messageId = message.id,
             fileId = media.first,
@@ -321,6 +395,10 @@ object TelegramTdlibPlatform {
             durationSeconds = media.third,
             caption = caption,
         )
+    }
+
+    private fun addVideoIfSupported(message: TdApi.Message) {
+        val entry = videoEntry(message) ?: return
         mutableVideos.value = (mutableVideos.value.filterNot {
             it.chatId == entry.chatId && it.messageId == entry.messageId
         } + entry).sortedByDescending { it.messageId }
@@ -511,6 +589,21 @@ data class TelegramVideoEntry(
     val downloadedBytes: Long = 0L,
     val downloadedPrefixBytes: Long = 0L,
     val totalBytes: Long = 0L,
+)
+
+data class TelegramPublicSearchResult(
+    val video: TelegramVideoEntry,
+    val sourceTitle: String,
+    val messageDate: Int,
+)
+
+data class TelegramPublicSearchState(
+    val query: String = "",
+    val results: List<TelegramPublicSearchResult> = emptyList(),
+    val nextOffset: String? = null,
+    val isLoading: Boolean = false,
+    val freeSearchLimitReached: Boolean = false,
+    val errorMessage: String? = null,
 )
 
 enum class TelegramDownloadState {
