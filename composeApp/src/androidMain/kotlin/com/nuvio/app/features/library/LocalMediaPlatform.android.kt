@@ -54,6 +54,36 @@ actual object LocalMediaPlatform {
         return runCatching {
             val rootId = DocumentsContract.getTreeDocumentId(treeUri)
             val rootUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, rootId)
+            val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, rootId)
+            val existingId = context.contentResolver.query(
+                childrenUri,
+                arrayOf(
+                    DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                    DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                    DocumentsContract.Document.COLUMN_MIME_TYPE,
+                ),
+                null,
+                null,
+                null,
+            )?.use { cursor ->
+                val idIndex = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
+                val nameIndex = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
+                val mimeIndex = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_MIME_TYPE)
+                var found: String? = null
+                while (cursor.moveToNext() && found == null) {
+                    val name = cursor.getString(nameIndex).orEmpty()
+                    val mime = cursor.getString(mimeIndex).orEmpty()
+                    if (name == displayName && mime != DocumentsContract.Document.MIME_TYPE_DIR) {
+                        found = cursor.getString(idIndex)
+                    }
+                }
+                found
+            }
+            if (!existingId.isNullOrBlank()) {
+                cachedScanResult = null
+                cachedScanAtMillis = 0L
+                return@runCatching DocumentsContract.buildDocumentUriUsingTree(treeUri, existingId).toString()
+            }
             val extension = displayName.substringAfterLast('.', "").lowercase()
             val mimeType = MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension) ?: "video/*"
             val destination = DocumentsContract.createDocument(
