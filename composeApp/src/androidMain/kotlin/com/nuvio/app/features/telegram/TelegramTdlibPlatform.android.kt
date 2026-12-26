@@ -150,6 +150,7 @@ object TelegramTdlibPlatform {
                             name = name,
                             poster = item.optString("poster").takeIf(String::isNotBlank),
                             releaseInfo = item.optString("releaseInfo").takeIf(String::isNotBlank),
+                            originalTitle = item.optString("originalTitle").takeIf(String::isNotBlank),
                         ))
                     }
                 }
@@ -167,6 +168,7 @@ object TelegramTdlibPlatform {
                 put("id", preview.id)
                 put("type", preview.type)
                 put("name", preview.name)
+                put("originalTitle", preview.originalTitle.orEmpty())
                 put("poster", preview.poster.orEmpty())
                 put("releaseInfo", preview.releaseInfo.orEmpty())
             })
