@@ -220,7 +220,13 @@ actual fun TelegramSettingsScreen(
                                         Text(if (matchingFileId == video.fileId) "Searching TMDB…" else "Find TMDB match")
                                     }
                                     val rankedCandidates = hint?.let {
-                                        TelegramMediaMatchScorer.rank(it, matchCandidates[video.fileId].orEmpty())
+                                        val candidates = matchCandidates[video.fileId].orEmpty()
+                                        val aliasesById = candidates.associate { candidate ->
+                                            candidate.id to (
+                                                listOfNotNull(candidate.originalTitle) + candidate.alternativeTitles
+                                            )
+                                        }
+                                        TelegramMediaMatchScorer.rank(it, candidates, aliasesById)
                                     }.orEmpty()
                                     rankedCandidates.take(5).forEach { ranked ->
                                         val candidate = ranked.preview
