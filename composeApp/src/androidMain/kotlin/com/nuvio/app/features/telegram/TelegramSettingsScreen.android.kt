@@ -139,7 +139,19 @@ actual fun TelegramSettingsScreen(
                         Button(onClick = { TelegramTdlibPlatform.loadChats() }) { Text("Refresh chats") }
                         Button(onClick = { TelegramTdlibPlatform.logOut() }) { Text("Log out") }
                     }
-                    Text("Choose a chat or channel to index recent video messages. Media is not downloaded during indexing.")
+                    Text("Select the personal channels or chats you want in your Telegram shelf. This selection is separate from public Telegram search.")
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Selected sources: ${selectedChats.size}", style = MaterialTheme.typography.bodySmall)
+                        Button(
+                            onClick = {
+                                runCatching {
+                                    TelegramTdlibPlatform.indexSelectedChats()
+                                    selectedChat = null
+                                }.onFailure { error = it.message ?: "Could not scan selected sources" }
+                            },
+                            enabled = selectedChats.isNotEmpty(),
+                        ) { Text("Scan selected sources") }
+                    }
                 }
                 items(chats, key = { it.id }) { chat ->
                     Card(Modifier.fillMaxWidth()) {
@@ -163,11 +175,12 @@ actual fun TelegramSettingsScreen(
                         }
                     }
                 }
-                if (selectedChat != null) {
+                if (selectedChat != null || selectedChats.isNotEmpty()) {
                     item { Text("Telegram shelf", style = MaterialTheme.typography.titleLarge) }
                     item {
+                        Text("Telegram shelf · ${videos.size} videos", style = MaterialTheme.typography.titleMedium)
                         Text("Unmatched Queue · ${videos.count { matchedItems[it.fileId] == null }}", style = MaterialTheme.typography.titleMedium)
-                        Text("TMDB matches are saved on this device and added to your main NuvioMS saved library. Clearing a match does not delete the Telegram message.", style = MaterialTheme.typography.bodySmall)
+                        Text("TMDB matches are saved on this device. Scanning selected personal sources reads recent message metadata only; files are downloaded only when requested.", style = MaterialTheme.typography.bodySmall)
                     }
                     items(videos, key = { "${it.chatId}:${it.messageId}" }) { video ->
                         Card(Modifier.fillMaxWidth()) {
@@ -291,7 +304,7 @@ actual fun TelegramSettingsScreen(
                             }
                         }
                     }
-                    if (videos.isEmpty()) item { Text("No videos found in this chat's recent messages.") }
+                    if (videos.isEmpty()) item { Text("No videos found in the recent messages of the selected sources.") }
                 }
             }
             TelegramAuthStatus.ACTION_REQUIRED -> item { Text("Telegram requires another authorization step: ${auth.detail}") }
