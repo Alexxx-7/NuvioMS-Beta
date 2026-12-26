@@ -55,6 +55,17 @@ class TelegramMediaMatchScorerTest {
     }
 
     @Test
+    fun rejectsConflictingReleaseYearForSameTitle() {
+        val target = LocalMediaFilenameHint("The Matrix", 1999)
+        assertEquals(null, TelegramMediaMatchScorer.scoreFile(target, "The.Matrix.2010.1080p.mkv"))
+        val ranked = TelegramMediaMatchScorer.rank(
+            target,
+            listOf(preview("1", "The Matrix", year = "2010")),
+        )
+        assertTrue(ranked.isEmpty())
+    }
+
+    @Test
     fun rejectsWrongEpisodeEvenWhenSeriesTitleMatches() {
         val target = LocalMediaFilenameHint("Dark", null, season = 1, episode = 2)
         assertEquals(null, TelegramMediaMatchScorer.scoreFile(target, "Dark.S01E03.1080p.mkv"))
