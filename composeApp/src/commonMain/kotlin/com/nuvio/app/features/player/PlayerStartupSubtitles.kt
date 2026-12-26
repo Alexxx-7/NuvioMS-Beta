@@ -24,10 +24,11 @@ internal fun StreamSubtitle.toAddonSubtitle(): AddonSubtitle = AddonSubtitle(
 internal fun mergeStreamAndAddonSubtitles(
     addonSubtitles: List<AddonSubtitle>,
     streamSubtitles: List<StreamSubtitle>,
+    cachedAddonSubtitles: List<AddonSubtitle> = emptyList(),
 ): List<AddonSubtitle> {
     // Local sidecars are often the already-downloaded/offline copy of an online subtitle.
     // Excluding file:// and content:// here made saved translations disappear from the picker.
     if (streamSubtitles.isEmpty()) return addonSubtitles
-    return (streamSubtitles.map { it.toAddonSubtitle() } + addonSubtitles)
+    return (streamSubtitles.map { it.toAddonSubtitle() } + cachedAddonSubtitles + addonSubtitles)
         .distinctBy { "${it.id}|${it.url}" }
 }

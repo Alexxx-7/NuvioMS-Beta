@@ -134,7 +134,13 @@ internal fun PlayerScreenContent(args: PlayerScreenArgs) {
         runtime.episodeStreamsRepoState = episodeStreamsRepoState
         runtime.metaUiState = metaUiState
         runtime.addonsUiState = addonsUiState
-        runtime.addonSubtitles = mergeStreamAndAddonSubtitles(addonSubtitles, runtime.externalSubtitles)
+        runtime.addonSubtitles = mergeStreamAndAddonSubtitles(
+            addonSubtitles,
+            runtime.externalSubtitles,
+            PlayerTrackPreferenceStorage.loadCachedAddonSubtitles(
+                runtime.activeVideoId?.takeIf { it.isNotBlank() } ?: runtime.parentMetaId,
+            ),
+        )
         runtime.isLoadingAddonSubtitles = isLoadingAddonSubtitles
         runtime.horizontalSafePadding = horizontalSafePadding
         runtime.metrics = metrics

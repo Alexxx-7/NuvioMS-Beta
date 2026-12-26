@@ -25,8 +25,7 @@ class HomeOfflineRestoreTest {
             hasMore = true,
         )
 
-        val restored = original.toStoredHomeCatalogItems()
-            .toHomeCatalogSection(original.key)
+        val restored = original.toStoredHomeCatalogItems().toHomeCatalogSection(original.key)
 
         assertEquals(original.key, restored?.key)
         assertEquals(original.title, restored?.title)
@@ -58,13 +57,61 @@ class HomeOfflineRestoreTest {
             items = listOf(MetaPreview(id = "tmdb:456", type = "series", name = "Example Series")),
         )
 
-        val restored = original.toStoredHomeCatalogItems()
-            .toHomeCatalogSection(original.key)
+        val restored = original.toStoredHomeCatalogItems().toHomeCatalogSection(original.key)
 
         val target = assertIs<CatalogTarget.Server>(restored?.target)
         assertEquals("connection-1", target.connectionId)
         assertEquals("library-2", target.libraryId)
         assertEquals("collection-3", target.collectionId)
         assertEquals("series", target.contentType)
+    }
+
+    @Test
+    fun cachedHomeSectionsRemainVisibleWhenSettingsHaveNoLiveCatalogDefinitions() {
+        val section = HomeCatalogSection(
+            key = "cached:movie:popular",
+            title = "Popular",
+            subtitle = "Offline Addon",
+            addonName = "Offline Addon",
+            target = CatalogTarget.Addon("", "movie", "popular"),
+            items = listOf(MetaPreview(id = "tt1", type = "movie", name = "Cached Movie")),
+        )
+
+        val items = buildEnabledHomeCatalogItems(
+            settingsItems = emptyList(),
+            cachedSections = listOf(section),
+        )
+
+        assertEquals(listOf(section.key), items.map { it.key })
+        assertEquals(false, items.single().isCollection)
+        assertEquals("Popular", items.single().defaultTitle)
+    }
+
+    @Test
+    fun cachedSectionsDoNotOverrideExplicitlyConfiguredOrDisabledSettings() {
+        val enabled = HomeCatalogSettingsItem(
+            key = "configured",
+            defaultTitle = "Configured",
+            addonName = "Addon",
+            enabled = true,
+        )
+        val disabled = HomeCatalogSettingsItem(
+            key = "disabled",
+            defaultTitle = "Disabled",
+            addonName = "Addon",
+            enabled = false,
+        )
+        val cached = listOf(
+            HomeCatalogSection("configured", "Configured cached", "Addon", "Addon", CatalogTarget.Addon("", "movie", "one"), emptyList()),
+            HomeCatalogSection("disabled", "Disabled cached", "Addon", "Addon", CatalogTarget.Addon("", "movie", "two"), emptyList()),
+            HomeCatalogSection("offline-only", "Offline only", "Addon", "Addon", CatalogTarget.Addon("", "movie", "three"), emptyList()),
+        )
+
+        val items = buildEnabledHomeCatalogItems(
+            settingsItems = listOf(enabled, disabled),
+            cachedSections = cached,
+        )
+
+        assertEquals(listOf("configured", "offline-only"), items.map { it.key })
     }
 }

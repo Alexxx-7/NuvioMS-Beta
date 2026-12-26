@@ -3,6 +3,9 @@ package com.nuvio.app.features.player
 import android.content.Context
 import android.content.SharedPreferences
 import com.nuvio.app.core.storage.ProfileScopedKey
+import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 
 internal actual object PlayerTrackPreferenceStorage {
     private const val preferencesName = "nuvio_player_track_preferences"
@@ -19,6 +22,8 @@ internal actual object PlayerTrackPreferenceStorage {
     private const val subtitleIsForcedKey = "subtitle_is_forced"
     private const val subtitleDelayMsKey = "subtitle_delay_ms"
     private const val audioDelayMsKey = "audio_delay_ms"
+    private const val cachedAddonSubtitlesKey = "cached_addon_subtitles"
+    private val cachedAddonSubtitleJson = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
     private var preferences: SharedPreferences? = null
 
@@ -74,6 +79,30 @@ internal actual object PlayerTrackPreferenceStorage {
         }?.apply()
     }
 
+    actual fun loadCachedAddonSubtitles(contentId: String): List<AddonSubtitle> {
+        val id = contentId.normalizedStorageId() ?: return emptyList()
+        val payload = preferences?.getString(scopedKey(cachedAddonSubtitlesKey, id), null) ?: return emptyList()
+        return runCatching {
+            cachedAddonSubtitleJson.decodeFromString<List<AddonSubtitle>>(payload)
+        }.getOrDefault(emptyList()).filter { it.url.isLocalSubtitleUri() }
+    }
+
+    actual fun saveCachedAddonSubtitles(contentId: String, subtitles: List<AddonSubtitle>) {
+        val id = contentId.normalizedStorageId() ?: return
+        val key = scopedKey(cachedAddonSubtitlesKey, id)
+        val cached = subtitles
+            .filter { it.url.isLocalSubtitleUri() }
+            .distinctBy { it.url }
+            .takeLast(100)
+        val editor = preferences?.edit() ?: return
+        if (cached.isEmpty()) {
+            editor.remove(key)
+        } else {
+            editor.putString(key, cachedAddonSubtitleJson.encodeToString(cached))
+        }
+        editor.apply()
+    }
+
     actual fun clearCachedAddonSubtitleSelections() {
         val prefs = preferences ?: return
         val editor = prefs.edit()
@@ -94,6 +123,7 @@ internal actual object PlayerTrackPreferenceStorage {
                 editor.remove(ProfileScopedKey.of("$addonSubtitleAddonNameKey|$contentId", profileId))
             }
         }
+        prefs.all.keys.filter { it.startsWith("$cachedAddonSubtitlesKey|") }.forEach(editor::remove)
         editor.apply()
     }
 

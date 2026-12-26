@@ -3,6 +3,7 @@ package com.nuvio.app.features.player
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import com.nuvio.app.isIos
+import kotlinx.serialization.Serializable
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.compose_player_track_number
 import org.jetbrains.compose.resources.stringResource
@@ -43,6 +44,7 @@ internal fun subtitleFormatBadgeForCodec(codec: String?): SubtitleFormatBadge? =
         else -> null
     }
 
+@Serializable
 data class AddonSubtitle(
     val id: String,
     val url: String,

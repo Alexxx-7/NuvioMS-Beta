@@ -27,10 +27,12 @@ internal val PlayerScreenRuntime.addonSubtitleFetchKey: String?
 
 internal val PlayerScreenRuntime.visibleAddonSubtitles: List<AddonSubtitle>
     get() {
-        val filtered = filterAddonSubtitlesForSettings(
-            subtitles = addonSubtitles,
-            settings = playerSettingsUiState,
-        )
+        val filtered = (
+            filterAddonSubtitlesForSettings(
+                subtitles = addonSubtitles,
+                settings = playerSettingsUiState,
+            ) + addonSubtitles.filter { subtitleLanguageKey(it.language) == "ar" }
+        ).distinctBy { "${it.id}|${it.url}" }
         val selectedId = selectedAddonSubtitleId ?: return filtered
         if (filtered.any { it.matchesSelection(selectedId) }) return filtered
         val selectedSub = addonSubtitles.findSelectedAddon(selectedId) ?: return filtered
@@ -97,8 +99,18 @@ internal fun PlayerScreenRuntime.persistAddonSubtitlePreference(subtitle: AddonS
         )
     }
 
-    // Keep the selected OpenSubtitles/add-on file in filesDir, not cacheDir,
-    // so the selected subtitle remains usable when the app is reopened offline.
+    val cacheContentId = activeVideoId?.takeIf { it.isNotBlank() } ?: parentMetaId
+    if (subtitle.url.isLocalSubtitleUri()) {
+        val cached = PlayerTrackPreferenceStorage.loadCachedAddonSubtitles(cacheContentId)
+        PlayerTrackPreferenceStorage.saveCachedAddonSubtitles(
+            cacheContentId,
+            cached.filterNot { it.url == subtitle.url } + subtitle,
+        )
+        return
+    }
+
+    // Keep each selected OpenSubtitles/add-on file in filesDir, not cacheDir.
+    // The persistent index lets the picker restore every previously cached choice.
     if (subtitle.url.startsWith("https://", ignoreCase = true) ||
         subtitle.url.startsWith("http://", ignoreCase = true)
     ) {
@@ -116,6 +128,14 @@ internal fun PlayerScreenRuntime.persistAddonSubtitlePreference(subtitle: AddonS
             }.getOrNull() ?: return@launch
 
             if (cached.url == subtitle.url) return@launch
+            val cachedSubtitle = subtitle.copy(url = cached.url)
+            val previousCached = PlayerTrackPreferenceStorage.loadCachedAddonSubtitles(cacheContentId)
+            PlayerTrackPreferenceStorage.saveCachedAddonSubtitles(
+                cacheContentId,
+                previousCached.filterNot {
+                    it.url == cached.url || (it.id == subtitle.id && it.addonName == subtitle.addonName)
+                } + cachedSubtitle,
+            )
             updateTrackPreference { current ->
                 if (current.addonSubtitleId != subtitle.id) current
                 else current.copy(addonSubtitleUrl = cached.url)

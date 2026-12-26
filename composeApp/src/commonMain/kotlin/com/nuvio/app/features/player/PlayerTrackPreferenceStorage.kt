@@ -23,6 +23,8 @@ object PersistedSubtitleSelectionType {
 internal expect object PlayerTrackPreferenceStorage {
     fun load(contentId: String): PersistedPlayerTrackPreference?
     fun save(contentId: String, preference: PersistedPlayerTrackPreference)
+    fun loadCachedAddonSubtitles(contentId: String): List<AddonSubtitle>
+    fun saveCachedAddonSubtitles(contentId: String, subtitles: List<AddonSubtitle>)
     fun clearCachedAddonSubtitleSelections()
     fun loadSubtitleDelayMs(videoId: String): Int?
     fun saveSubtitleDelayMs(videoId: String, delayMs: Int)

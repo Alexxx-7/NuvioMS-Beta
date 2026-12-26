@@ -18,6 +18,25 @@ class PlayerStartupSubtitlesTest {
     }
 
     @Test
+    fun previouslyCachedAddonSubtitlesRemainInThePickerPool() {
+        val cached = AddonSubtitle(
+            id = "saved-ar",
+            url = "content://com.nuvio/subtitles/saved-ar.srt",
+            language = "ar",
+            display = "Arabic",
+            addonName = "OpenSubtitles",
+        )
+
+        val merged = mergeStreamAndAddonSubtitles(
+            addonSubtitles = emptyList(),
+            streamSubtitles = emptyList(),
+            cachedAddonSubtitles = listOf(cached),
+        )
+
+        assertEquals(listOf(cached), merged)
+    }
+
+    @Test
     fun remoteAndCachedLocalStreamSidecarsJoinTheAddonPoolWithoutReplacingFetchedAddons() {
         val fetched = listOf(
             AddonSubtitle(

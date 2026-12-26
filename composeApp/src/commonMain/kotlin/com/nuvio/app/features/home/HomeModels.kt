@@ -81,3 +81,29 @@ internal data class CatalogRequest(
     val type: String,
     val supportsPagination: Boolean,
 )
+
+
+/**
+ * Combines live Home settings with persisted catalog rows. When add-on manifests are
+ * unavailable offline, cached sections still need a visible row in Home.
+ */
+internal fun buildEnabledHomeCatalogItems(
+    settingsItems: List<HomeCatalogSettingsItem>,
+    cachedSections: List<HomeCatalogSection>,
+): List<HomeCatalogSettingsItem> {
+    val configuredKeys = settingsItems.mapTo(mutableSetOf(), HomeCatalogSettingsItem::key)
+    val enabledItems = settingsItems.filter(HomeCatalogSettingsItem::enabled)
+    val nextOrder = (enabledItems.maxOfOrNull(HomeCatalogSettingsItem::order) ?: -1) + 1
+    val cachedItems = cachedSections
+        .filterNot { section -> section.key in configuredKeys }
+        .mapIndexed { index, section ->
+            HomeCatalogSettingsItem(
+                key = section.key,
+                defaultTitle = section.title,
+                addonName = section.addonName,
+                order = nextOrder + index,
+                canReorder = false,
+            )
+        }
+    return (enabledItems + cachedItems).sortedBy(HomeCatalogSettingsItem::order)
+}

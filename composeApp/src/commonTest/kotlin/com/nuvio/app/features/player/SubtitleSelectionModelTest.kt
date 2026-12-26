@@ -27,7 +27,7 @@ class SubtitleSelectionModelTest {
         )
 
         assertEquals(
-            listOf(SubtitleOffLanguageKey, "en", "fr", "es"),
+            listOf(SubtitleOffLanguageKey, "en", "fr", "ar", "es"),
             items.map { it.key },
         )
         assertEquals(2, items.first { it.key == "en" }.count)
@@ -73,7 +73,7 @@ class SubtitleSelectionModelTest {
             selectedLanguageKey = "ja",
         )
 
-        assertEquals(listOf(SubtitleOffLanguageKey, "en", "ja"), items.map { it.key })
+        assertEquals(listOf(SubtitleOffLanguageKey, "en", "ar", "ja"), items.map { it.key })
     }
 
     @Test
@@ -90,7 +90,7 @@ class SubtitleSelectionModelTest {
             selectedLanguageKey = SubtitleOffLanguageKey,
         )
 
-        assertEquals(listOf(SubtitleOffLanguageKey, "en", SubtitleUnknownLanguageKey), items.map { it.key })
+        assertEquals(listOf(SubtitleOffLanguageKey, "en", "ar", SubtitleUnknownLanguageKey), items.map { it.key })
     }
 
     @Test
@@ -111,7 +111,7 @@ class SubtitleSelectionModelTest {
             selectedLanguageKey = SubtitleOffLanguageKey,
         )
 
-        assertEquals(listOf(SubtitleOffLanguageKey, "en", "pl"), items.map { it.key })
+        assertEquals(listOf(SubtitleOffLanguageKey, "en", "ar", "pl"), items.map { it.key })
     }
 
     @Test
@@ -128,7 +128,7 @@ class SubtitleSelectionModelTest {
         )
 
         assertEquals(
-            setOf(SubtitleOffLanguageKey, "pt-br", "es-419"),
+            setOf(SubtitleOffLanguageKey, "ar", "pt-br", "es-419"),
             items.map { it.key }.toSet(),
         )
     }

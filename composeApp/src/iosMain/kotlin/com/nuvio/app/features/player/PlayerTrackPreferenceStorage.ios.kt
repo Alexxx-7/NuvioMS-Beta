@@ -1,6 +1,9 @@
 package com.nuvio.app.features.player
 
 import com.nuvio.app.core.storage.ProfileScopedKey
+import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import platform.Foundation.NSUserDefaults
 
 internal actual object PlayerTrackPreferenceStorage {
@@ -17,6 +20,8 @@ internal actual object PlayerTrackPreferenceStorage {
     private const val subtitleIsForcedKey = "subtitle_is_forced"
     private const val subtitleDelayMsKey = "subtitle_delay_ms"
     private const val audioDelayMsKey = "audio_delay_ms"
+    private const val cachedAddonSubtitlesKey = "cached_addon_subtitles"
+    private val cachedAddonSubtitleJson = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
     actual fun load(contentId: String): PersistedPlayerTrackPreference? {
         val id = contentId.normalizedStorageId() ?: return null
@@ -62,6 +67,27 @@ internal actual object PlayerTrackPreferenceStorage {
         saveOptionalString(audioNameKey, id, preference.audioName)
         saveOptionalString(audioTrackIdKey, id, preference.audioTrackId)
         saveOptionalBoolean(subtitleIsForcedKey, id, preference.subtitleIsForced)
+    }
+
+    actual fun loadCachedAddonSubtitles(contentId: String): List<AddonSubtitle> {
+        val id = contentId.normalizedStorageId() ?: return emptyList()
+        val payload = NSUserDefaults.standardUserDefaults.stringForKey(scopedKey(cachedAddonSubtitlesKey, id))
+            ?: return emptyList()
+        return runCatching {
+            cachedAddonSubtitleJson.decodeFromString<List<AddonSubtitle>>(payload)
+        }.getOrDefault(emptyList())
+    }
+
+    actual fun saveCachedAddonSubtitles(contentId: String, subtitles: List<AddonSubtitle>) {
+        val id = contentId.normalizedStorageId() ?: return
+        val defaults = NSUserDefaults.standardUserDefaults
+        val key = scopedKey(cachedAddonSubtitlesKey, id)
+        val cached = subtitles.distinctBy { it.url }.takeLast(100)
+        if (cached.isEmpty()) {
+            defaults.removeObjectForKey(key)
+        } else {
+            defaults.setObject(cachedAddonSubtitleJson.encodeToString(cached), forKey = key)
+        }
     }
 
     actual fun clearCachedAddonSubtitleSelections() = Unit
