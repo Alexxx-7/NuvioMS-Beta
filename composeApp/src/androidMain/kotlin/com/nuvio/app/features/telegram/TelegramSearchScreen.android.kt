@@ -18,6 +18,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -51,7 +52,12 @@ actual fun TelegramSearchScreen(
     val auth by TelegramTdlibPlatform.state.collectAsStateWithLifecycle()
     val searchState by TelegramTdlibPlatform.publicSearch.collectAsStateWithLifecycle()
     val downloads by TelegramTdlibPlatform.downloads.collectAsStateWithLifecycle()
+    val chats by TelegramTdlibPlatform.chats.collectAsStateWithLifecycle()
+    val selectedChats by TelegramTdlibPlatform.selectedChats.collectAsStateWithLifecycle()
+    val personalVideos by TelegramTdlibPlatform.videos.collectAsStateWithLifecycle()
+    val matchedItems by TelegramTdlibPlatform.matches.collectAsStateWithLifecycle()
     var query by remember { mutableStateOf("") }
+    var searchExpanded by remember { mutableStateOf(false) }
     var titleResults by remember { mutableStateOf<List<MetaPreview>>(emptyList()) }
     var selectedTitle by remember { mutableStateOf<MetaPreview?>(null) }
     var seasons by remember { mutableStateOf<List<com.nuvio.app.features.tmdb.TmdbSeriesSeasonOption>>(emptyList()) }
@@ -63,6 +69,10 @@ actual fun TelegramSearchScreen(
     var loadingEpisodes by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
+
+    LaunchedEffect(auth.status) {
+        if (auth.status == TelegramAuthStatus.AUTHORIZED) TelegramTdlibPlatform.loadChats()
+    }
 
     val targetHint = remember(selectedTitle, selectedSeason, selectedEpisode) {
         selectedTitle?.let { title ->
@@ -95,11 +105,20 @@ actual fun TelegramSearchScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {
-            Text("Telegram Smart Search", style = MaterialTheme.typography.titleLarge)
-            Text(
-                "Search public Telegram channel posts globally. Your selected personal sources remain separate from this search.",
-                style = MaterialTheme.typography.bodyMedium,
-            )
+            Text("Telegram", style = MaterialTheme.typography.titleLarge)
+            Card(
+                Modifier.fillMaxWidth().clickable { searchExpanded = !searchExpanded },
+            ) {
+                Row(
+                    Modifier.padding(14.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Text(
+                        if (searchExpanded) "Hide Telegram Search" else "Search movies and series on Telegram",
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                }
+            }
         }
 
         if (auth.status != TelegramAuthStatus.AUTHORIZED) {
@@ -111,8 +130,79 @@ actual fun TelegramSearchScreen(
                     }
                 }
             }
+        } else if (!searchExpanded) {
+            item {
+                Text("Your Telegram sources", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    "These are the personal channels and chats you selected. They do not restrict the global public search.",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Selected: ${selectedChats.size}", style = MaterialTheme.typography.bodySmall)
+                    Button(
+                        onClick = {
+                            runCatching { TelegramTdlibPlatform.indexSelectedChats() }
+                                .onFailure { error = it.message ?: "Could not scan selected sources" }
+                        },
+                        enabled = selectedChats.isNotEmpty(),
+                    ) { Text("Scan selected sources") }
+                }
+            }
+            val selectedSourceItems = chats.filter { it.id in selectedChats }
+            items(selectedSourceItems, key = { "personal-source:${it.id}" }) { chat ->
+                Card(Modifier.fillMaxWidth().clickable {
+                    runCatching { TelegramTdlibPlatform.indexChat(chat.id) }
+                        .onFailure { error = it.message ?: "Could not scan this source" }
+                }) {
+                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(chat.title, style = MaterialTheme.typography.titleMedium)
+                        Text("Tap to scan recent videos", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+            if (selectedSourceItems.isEmpty()) {
+                item { Text("No personal sources selected yet. Choose channels or bots from Settings → Telegram.") }
+            }
+            items(personalVideos, key = { "personal-video:${it.chatId}:${it.messageId}" }) { video ->
+                val matched = matchedItems[video.fileId]
+                val state = downloads[video.fileId]
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(video.fileName, style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            matched?.name ?: video.caption.ifBlank { "Telegram video" },
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(onClick = {
+                                runCatching {
+                                    val hint = com.nuvio.app.features.library.LocalMediaFilenameParser.parse(video.fileName)
+                                    val streamUrl = TelegramTdlibPlatform.streamVideo(video.fileId)
+                                    onPlayVideo(
+                                        streamUrl,
+                                        matched?.name ?: hint?.title ?: video.fileName,
+                                        matched?.id.orEmpty(),
+                                        matched?.type ?: if (hint?.isEpisode == true) "series" else "movie",
+                                        matched?.poster,
+                                        video.fileName,
+                                        hint?.season,
+                                        hint?.episode,
+                                    )
+                                }.onFailure { error = it.message ?: "Could not start Telegram playback" }
+                            }) { Text("Play") }
+                            Button(
+                                onClick = { TelegramTdlibPlatform.downloadVideo(video.fileId) },
+                                enabled = state != TelegramDownloadState.COMPLETE &&
+                                    state != TelegramDownloadState.DOWNLOADING &&
+                                    state != TelegramDownloadState.STARTING,
+                            ) { Text(if (state == TelegramDownloadState.COMPLETE) "Downloaded" else "Download") }
+                        }
+                    }
+                }
+            }
         } else {
             item {
+                Button(onClick = { searchExpanded = false }) { Text("Collapse search") }
                 OutlinedTextField(
                     value = query,
                     onValueChange = { query = it },
@@ -155,7 +245,7 @@ actual fun TelegramSearchScreen(
                 }
             }
 
-            if (loadingTitles || loadingSeasons || loadingEpisodes || searchState.isLoading) {
+            if (searchExpanded && (loadingTitles || loadingSeasons || loadingEpisodes || searchState.isLoading)) {
                 item {
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         CircularProgressIndicator(modifier = Modifier.size(20.dp))
@@ -171,7 +261,7 @@ actual fun TelegramSearchScreen(
                 }
             }
 
-            if (titleResults.isNotEmpty() && selectedTitle == null) {
+            if (searchExpanded && titleResults.isNotEmpty() && selectedTitle == null) {
                 item { Text("TMDB titles", style = MaterialTheme.typography.titleMedium) }
                 items(titleResults, key = { it.type + ":" + it.id }) { title ->
                     Card(
@@ -223,7 +313,7 @@ actual fun TelegramSearchScreen(
                 }
             }
 
-            selectedTitle?.let { title ->
+            if (searchExpanded) selectedTitle?.let { title ->
                 item {
                     Card(Modifier.fillMaxWidth()) {
                         Row(
@@ -321,7 +411,7 @@ actual fun TelegramSearchScreen(
                 }
             }
 
-            if (searchState.freeSearchLimitReached) {
+            if (searchExpanded && searchState.freeSearchLimitReached) {
                 item {
                     Text(
                         "Telegram's free public-search allowance is exhausted. NuvioMS will not spend Telegram Stars.",
@@ -329,10 +419,10 @@ actual fun TelegramSearchScreen(
                     )
                 }
             }
-            if (!searchState.errorMessage.isNullOrBlank()) {
+            if (searchExpanded && !searchState.errorMessage.isNullOrBlank()) {
                 item { Text(searchState.errorMessage!!, color = MaterialTheme.colorScheme.error) }
             }
-            if (searchState.results.isNotEmpty()) {
+            if (searchExpanded && searchState.results.isNotEmpty()) {
                 item {
                     Text(
                         "Matched links · ${rankedResults.size}",
