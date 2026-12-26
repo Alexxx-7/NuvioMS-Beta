@@ -442,7 +442,7 @@ object TelegramTdlibPlatform {
         ) {
             telegramImportScope.launch {
                 val importedUri = runCatching {
-                    LocalMediaPlatform.importTelegramDownload(File(localPath), video.fileName)
+                    LocalMediaPlatform.copyCompletedDownloadToYourMedia(File(localPath), video.fileName)
                 }.getOrNull()
                 if (!importedUri.isNullOrBlank()) {
                     importedTelegramFiles.add(file.id)
