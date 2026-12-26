@@ -10,6 +10,7 @@ data class MetaPreview(
     val id: String,
     val type: String,
     val name: String,
+    val originalTitle: String? = null,
     val poster: String? = null,
     val banner: String? = null,
     val logo: String? = null,
