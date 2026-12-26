@@ -395,7 +395,7 @@ actual fun TelegramSearchScreen(
                                 val searchQuery = if (title.type.equals("series", true)) {
                                     "${title.name} S${selectedSeason!!.toString().padStart(2, '0')}E${selectedEpisode!!.toString().padStart(2, '0')}"
                                 } else {
-                                    listOfNotNull(title.name, title.releaseInfo?.take(4)).joinToString(" ")
+                                    title.name
                                 }
                                 error = null
                                 TelegramTdlibPlatform.searchPublicPosts(searchQuery)
@@ -422,6 +422,18 @@ actual fun TelegramSearchScreen(
             if (searchExpanded && !searchState.errorMessage.isNullOrBlank()) {
                 item { Text(searchState.errorMessage!!, color = MaterialTheme.colorScheme.error) }
             }
+            if (
+                searchExpanded &&
+                selectedTitle != null &&
+                searchState.query.isNotBlank() &&
+                searchState.results.isEmpty() &&
+                !searchState.isLoading &&
+                searchState.errorMessage == null &&
+                !searchState.freeSearchLimitReached
+            ) {
+                item { Text("No matching public Telegram video links were found for this title and episode.") }
+            }
+
             if (searchExpanded && searchState.results.isNotEmpty()) {
                 item {
                     Text(
