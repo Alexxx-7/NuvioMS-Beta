@@ -55,6 +55,29 @@ class TelegramMediaMatchScorerTest {
     }
 
     @Test
+    fun rejectsWrongEpisodeEvenWhenSeriesTitleMatches() {
+        val target = LocalMediaFilenameHint("Dark", null, season = 1, episode = 2)
+        assertEquals(null, TelegramMediaMatchScorer.scoreFile(target, "Dark.S01E03.1080p.mkv"))
+    }
+
+    @Test
+    fun fallsBackToCaptionWhenFilenameIsGeneric() {
+        val target = LocalMediaFilenameHint("Dark", null, season = 1, episode = 2)
+        val score = TelegramMediaMatchScorer.scoreFile(
+            target = target,
+            fileName = "video.mp4",
+            caption = "Dark.S01E02.1080p.WEB-DL",
+        )
+        assertTrue(score != null && score >= 66)
+    }
+
+    @Test
+    fun ranksQualityWithoutChangingTitleMatch() {
+        assertTrue(TelegramMediaMatchScorer.qualityScore("Movie.2160p.mkv") >
+            TelegramMediaMatchScorer.qualityScore("Movie.1080p.mkv"))
+    }
+
+    @Test
     fun acceptsCloseTitleWithCorrectYear() {
         val ranked = TelegramMediaMatchScorer.rank(
             LocalMediaFilenameHint("The Matrix", 1999),
