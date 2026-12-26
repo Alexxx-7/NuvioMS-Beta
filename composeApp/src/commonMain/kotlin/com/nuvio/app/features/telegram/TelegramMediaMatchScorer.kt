@@ -28,6 +28,9 @@ object TelegramMediaMatchScorer {
         if (titleScore < MIN_TITLE_SCORE) return@mapNotNull null
 
         val candidateYear = candidate.releaseInfo?.take(4)?.toIntOrNull()
+        if (hint.year != null && candidateYear != null &&
+            kotlin.math.abs(hint.year - candidateYear) > 1
+        ) return@mapNotNull null
         val yearAdjustment = when {
             hint.year == null || candidateYear == null -> 0
             hint.year == candidateYear -> 12
@@ -60,6 +63,9 @@ object TelegramMediaMatchScorer {
         }
         val titleScore = titleSimilarity(target.title, parsed.title)
         if (titleScore < MIN_TITLE_SCORE) return@mapNotNull null
+        if (target.year != null && parsed.year != null &&
+            kotlin.math.abs(target.year - parsed.year) > 1
+        ) return@mapNotNull null
         val yearAdjustment = when {
             target.year == null || parsed.year == null -> 0
             target.year == parsed.year -> 12
