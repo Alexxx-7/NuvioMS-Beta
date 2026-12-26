@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -13,6 +14,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Folder
+import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -39,6 +41,7 @@ import com.nuvio.app.core.ui.NuvioTokens
 import com.nuvio.app.core.ui.PlatformBackHandler
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.core.ui.nuvioTypeScale
+import com.nuvio.app.features.library.LocalMediaFolderPicker
 import com.nuvio.app.features.watched.WatchedRepository
 import com.nuvio.app.features.watchprogress.WatchProgressRepository
 import nuvio.composeapp.generated.resources.Res
@@ -93,6 +96,7 @@ fun DownloadsScreen(
     var selectedShowId by rememberSaveable(initialShowId) { mutableStateOf(initialShowId) }
     var actionsItemId by rememberSaveable { mutableStateOf<String?>(null) }
     var deleteItemId by rememberSaveable { mutableStateOf<String?>(null) }
+    var sharedFolderPickerRequested by rememberSaveable { mutableStateOf(false) }
     val speeds = rememberDownloadSpeeds(uiState.items)
     val watchStatusOf = remember(watchProgressState, watchedState) {
         { item: DownloadItem -> item.watchStatus(watchProgressState) }
@@ -143,6 +147,30 @@ fun DownloadsScreen(
 
         val showId = selectedShowId
         if (showId == null) {
+            item(key = "shared-download-destination") {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = NuvioTokens.Space.s16, vertical = NuvioTokens.Space.s8),
+                    verticalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s6),
+                ) {
+                    Text("Shared Your Media folder", style = MaterialTheme.typography.titleSmall)
+                    Text(
+                        "Completed online and Telegram downloads are copied into this folder so they appear in Your Media.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.nuvio.colors.textSecondary,
+                    )
+                    Button(onClick = { sharedFolderPickerRequested = true }) {
+                        Text("Choose download folder")
+                    }
+                    LocalMediaFolderPicker(
+                        pickerRequested = sharedFolderPickerRequested,
+                        onPickerRequestHandled = { sharedFolderPickerRequested = false },
+                        onScanResult = { },
+                        onError = { NuvioToastController.show(it) },
+                    )
+                }
+            }
             downloadsRootContent(
                 items = uiState.items,
                 speeds = speeds,
