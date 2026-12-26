@@ -30,6 +30,17 @@ import io.ktor.http.encodeURLParameter
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.getString
 
+data class TmdbSeriesSeasonOption(
+    val seasonNumber: Int,
+    val name: String,
+    val episodeCount: Int,
+)
+
+data class TmdbSeriesEpisodeOption(
+    val episodeNumber: Int,
+    val name: String,
+)
+
 object TmdbMetadataService {
     private val log = Logger.withTag("TmdbMetadata")
     private val json = Json { ignoreUnknownKeys = true }
@@ -1262,6 +1273,54 @@ object TmdbMetadataService {
         merged
     }
 
+    suspend fun fetchSeriesSeasons(tmdbId: String): List<TmdbSeriesSeasonOption> =
+        withContext(Dispatchers.Default) {
+            val numericId = TmdbService.ensureTmdbId(tmdbId, "tv")?.toIntOrNull()
+                ?: tmdbId.substringAfter("tmdb:").toIntOrNull()
+                ?: return@withContext emptyList()
+            val settings = TmdbSettingsRepository.snapshot()
+            if (!settings.enabled || TmdbSettingsRepository.effectiveApiKey().isBlank()) {
+                return@withContext emptyList()
+            }
+            val details = fetch<TmdbDetailsResponse>(
+                endpoint = "tv/$numericId",
+                query = mapOf("language" to normalizeTmdbLanguage(settings.language)),
+            ) ?: return@withContext emptyList()
+            details.seasons.mapNotNull { season ->
+                val number = season.seasonNumber ?: return@mapNotNull null
+                TmdbSeriesSeasonOption(
+                    seasonNumber = number,
+                    name = season.name?.takeIf(String::isNotBlank) ?: "Season $number",
+                    episodeCount = season.episodeCount ?: 0,
+                )
+            }.sortedBy(TmdbSeriesSeasonOption::seasonNumber)
+        }
+
+    suspend fun fetchSeasonEpisodes(
+        tmdbId: String,
+        seasonNumber: Int,
+    ): List<TmdbSeriesEpisodeOption> = withContext(Dispatchers.Default) {
+        if (seasonNumber < 0) return@withContext emptyList()
+        val numericId = TmdbService.ensureTmdbId(tmdbId, "tv")?.toIntOrNull()
+            ?: tmdbId.substringAfter("tmdb:").toIntOrNull()
+            ?: return@withContext emptyList()
+        val settings = TmdbSettingsRepository.snapshot()
+        if (!settings.enabled || TmdbSettingsRepository.effectiveApiKey().isBlank()) {
+            return@withContext emptyList()
+        }
+        val details = fetch<TmdbSeasonDetailsResponse>(
+            endpoint = "tv/$numericId/season/$seasonNumber",
+            query = mapOf("language" to normalizeTmdbLanguage(settings.language)),
+        ) ?: return@withContext emptyList()
+        details.episodes.mapNotNull { episode ->
+            val number = episode.episodeNumber ?: return@mapNotNull null
+            TmdbSeriesEpisodeOption(
+                episodeNumber = number,
+                name = episode.name?.takeIf(String::isNotBlank) ?: "Episode $number",
+            )
+        }.sortedBy(TmdbSeriesEpisodeOption::episodeNumber)
+    }
+
     /**
      * Searches TMDB for a local filename hint. Results are ranked by normalized
      * title and year, but callers should keep multiple close matches selectable.
@@ -2004,6 +2063,7 @@ private data class TmdbDetailsResponse(
     val networks: List<TmdbCompany> = emptyList(),
     @SerialName("belongs_to_collection") val belongsToCollection: TmdbCollectionRef? = null,
     @SerialName("number_of_seasons") val numberOfSeasons: Int? = null,
+    val seasons: List<TmdbSeasonSummaryResponse> = emptyList(),
 )
 
 @Serializable
@@ -2221,6 +2281,13 @@ private data class TmdbCollectionPart(
     val overview: String? = null,
     @SerialName("release_date") val releaseDate: String? = null,
     @SerialName("vote_average") val voteAverage: Double? = null,
+)
+
+@Serializable
+private data class TmdbSeasonSummaryResponse(
+    @SerialName("season_number") val seasonNumber: Int? = null,
+    val name: String? = null,
+    @SerialName("episode_count") val episodeCount: Int? = null,
 )
 
 @Serializable
