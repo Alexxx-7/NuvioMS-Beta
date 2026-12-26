@@ -94,43 +94,6 @@ actual fun TelegramSearchScreen(
         }
     }
 
-    LaunchedEffect(
-        selectedTitle?.id,
-        selectedTitle?.alternativeTitles,
-        selectedSeason,
-        selectedEpisode,
-        searchState.query,
-        searchState.results.size,
-        searchState.isLoading,
-        auth.status,
-        attemptedTitleQueries,
-    ) {
-        val title = selectedTitle ?: return@LaunchedEffect
-        if (
-            auth.status != TelegramAuthStatus.AUTHORIZED ||
-            attemptedTitleQueries.size >= 2 ||
-            searchState.query !in attemptedTitleQueries ||
-            searchState.results.isNotEmpty() ||
-            searchState.isLoading ||
-            searchState.errorMessage != null ||
-            searchState.freeSearchLimitReached
-        ) return@LaunchedEffect
-        val suffix = if (title.type.equals("series", true)) {
-            val season = selectedSeason ?: return@LaunchedEffect
-            val episode = selectedEpisode ?: return@LaunchedEffect
-            " S${season.toString().padStart(2, '0')}E${episode.toString().padStart(2, '0')}"
-        } else ""
-        val nextAlias = (listOfNotNull(title.originalTitle) + title.alternativeTitles)
-            .map(String::trim)
-            .filter { it.isNotBlank() && !it.equals(title.name, true) }
-            .map { it + suffix }
-            .firstOrNull { it !in attemptedTitleQueries }
-        if (nextAlias != null) {
-            attemptedTitleQueries = attemptedTitleQueries + nextAlias
-            TelegramTdlibPlatform.searchPublicPosts(nextAlias)
-        }
-    }
-
     val targetAliases = remember(selectedTitle) {
         val title = selectedTitle ?: return@remember emptyList()
         (listOfNotNull(title.originalTitle) + title.alternativeTitles)
@@ -163,6 +126,44 @@ actual fun TelegramSearchScreen(
                 .thenByDescending { it.third }
                 .thenByDescending { it.first.messageDate },
         )
+    }
+
+    LaunchedEffect(
+        selectedTitle?.id,
+        selectedTitle?.alternativeTitles,
+        selectedSeason,
+        selectedEpisode,
+        searchState.query,
+        searchState.results.size,
+        rankedResults.size,
+        searchState.isLoading,
+        auth.status,
+        attemptedTitleQueries,
+    ) {
+        val title = selectedTitle ?: return@LaunchedEffect
+        if (
+            auth.status != TelegramAuthStatus.AUTHORIZED ||
+            attemptedTitleQueries.size >= 2 ||
+            searchState.query !in attemptedTitleQueries ||
+            rankedResults.isNotEmpty() ||
+            searchState.isLoading ||
+            searchState.errorMessage != null ||
+            searchState.freeSearchLimitReached
+        ) return@LaunchedEffect
+        val suffix = if (title.type.equals("series", true)) {
+            val season = selectedSeason ?: return@LaunchedEffect
+            val episode = selectedEpisode ?: return@LaunchedEffect
+            " S${season.toString().padStart(2, '0')}E${episode.toString().padStart(2, '0')}"
+        } else ""
+        val nextAlias = (listOfNotNull(title.originalTitle) + title.alternativeTitles)
+            .map(String::trim)
+            .filter { it.isNotBlank() && !it.equals(title.name, true) }
+            .map { it + suffix }
+            .firstOrNull { it !in attemptedTitleQueries }
+        if (nextAlias != null) {
+            attemptedTitleQueries = attemptedTitleQueries + nextAlias
+            TelegramTdlibPlatform.searchPublicPosts(nextAlias)
+        }
     }
 
     LazyColumn(
