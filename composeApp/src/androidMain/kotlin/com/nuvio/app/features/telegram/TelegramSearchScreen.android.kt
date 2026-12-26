@@ -107,8 +107,9 @@ actual fun TelegramSearchScreen(
     }
 
     val targetAliases = remember(selectedTitle) {
-        selectedTitle?.originalTitle?.trim()?.takeIf { it.isNotBlank() && !it.equals(selectedTitle.name, true) }
-            ?.let(::listOf).orEmpty()
+        val original = selectedTitle?.originalTitle?.trim()
+        if (original.isNullOrBlank() || original.equals(selectedTitle?.name, true)) emptyList()
+        else listOf(original)
     }
     val targetHint = remember(selectedTitle, selectedSeason, selectedEpisode) {
         selectedTitle?.let { title ->
