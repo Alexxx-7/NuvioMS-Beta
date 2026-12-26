@@ -30,6 +30,7 @@ data class MetaPreview(
     val language: String? = null,
     val externalRatings: List<MetaExternalRating> = emptyList(),
     val originalTitle: String? = null,
+    val alternativeTitles: List<String> = emptyList(),
 )
 
 fun MetaPreview.stableKey(): String = "$type:$id"
