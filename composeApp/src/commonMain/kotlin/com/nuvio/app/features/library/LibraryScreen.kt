@@ -1399,6 +1399,7 @@ private enum class LibraryViewMode {
     Cloud,
     Servers,
     LocalMedia,
+    TelegramSearch,
 }
 
 private fun LazyListScope.librarySections(
