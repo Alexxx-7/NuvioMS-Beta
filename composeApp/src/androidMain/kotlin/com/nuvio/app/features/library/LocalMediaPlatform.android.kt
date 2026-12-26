@@ -47,7 +47,7 @@ actual object LocalMediaPlatform {
      * Copies a completed Telegram download into the folder selected for Your Media.
      * The original TDLib cache file is retained so playback and Telegram resume remain safe.
      */
-    fun importTelegramDownload(sourceFile: java.io.File, displayName: String): String? {
+    fun copyCompletedDownloadToYourMedia(sourceFile: java.io.File, displayName: String): String? {
         val context = appContext ?: return null
         val treeUri = savedTreeUri() ?: return null
         if (!sourceFile.isFile || sourceFile.length() <= 0L) return null
