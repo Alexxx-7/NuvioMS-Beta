@@ -78,6 +78,9 @@ internal fun buildSubtitleLanguageItems(
         counts[key] = (counts[key] ?: 0) + 1
     }
 
+    // Arabic is a permanent language entry, not conditional on a provider result or
+    // the preferred-language filter. A zero count still lets the user open its rail.
+    counts.putIfAbsent("ar", 0)
     val preferredOrder = preferredLanguages.mapNotNull { it.toPreferredSubtitleKey() }.distinct()
     val preferredKeys = preferredOrder.toSet()
     val visibleEntries = counts.entries.filter { entry ->
@@ -85,7 +88,8 @@ internal fun buildSubtitleLanguageItems(
             preferredKeys.isEmpty() ||
             entry.key in preferredKeys ||
             entry.key == selectedLanguageKey ||
-            entry.key == SubtitleUnknownLanguageKey
+            entry.key == SubtitleUnknownLanguageKey ||
+            entry.key == "ar"
     }
     val sortedEntries = visibleEntries.sortedWith(
         compareBy<Map.Entry<String, Int>>(

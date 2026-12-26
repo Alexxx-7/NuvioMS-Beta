@@ -25,8 +25,9 @@ internal fun mergeStreamAndAddonSubtitles(
     addonSubtitles: List<AddonSubtitle>,
     streamSubtitles: List<StreamSubtitle>,
 ): List<AddonSubtitle> {
-    val remoteStreamSubtitles = streamSubtitles.filterNot { it.url.isLocalSubtitleUri() }
-    if (remoteStreamSubtitles.isEmpty()) return addonSubtitles
-    return (remoteStreamSubtitles.map { it.toAddonSubtitle() } + addonSubtitles)
+    // Local sidecars are often the already-downloaded/offline copy of an online subtitle.
+    // Excluding file:// and content:// here made saved translations disappear from the picker.
+    if (streamSubtitles.isEmpty()) return addonSubtitles
+    return (streamSubtitles.map { it.toAddonSubtitle() } + addonSubtitles)
         .distinctBy { "${it.id}|${it.url}" }
 }

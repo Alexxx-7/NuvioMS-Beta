@@ -18,7 +18,7 @@ class PlayerStartupSubtitlesTest {
     }
 
     @Test
-    fun remoteStreamSidecarsJoinTheAddonPoolWithoutReplacingFetchedAddons() {
+    fun remoteAndCachedLocalStreamSidecarsJoinTheAddonPoolWithoutReplacingFetchedAddons() {
         val fetched = listOf(
             AddonSubtitle(
                 id = "addon-en",
@@ -45,7 +45,11 @@ class PlayerStartupSubtitlesTest {
         )
 
         assertEquals(
-            listOf("https://stream.example/en.srt", "https://addon.example/en.srt"),
+            listOf(
+                "https://stream.example/en.srt",
+                "file:///storage/Movie.en.srt",
+                "https://addon.example/en.srt",
+            ),
             merged.map { it.url },
         )
     }

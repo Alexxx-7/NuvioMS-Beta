@@ -3,6 +3,7 @@ package com.nuvio.app.features.player
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertTrue
 
 class SubtitleSelectionModelTest {
 
@@ -30,6 +31,33 @@ class SubtitleSelectionModelTest {
             items.map { it.key },
         )
         assertEquals(2, items.first { it.key == "en" }.count)
+    }
+
+    @Test
+    fun arabicLanguageEntryAlwaysExistsEvenWhenNoSubtitleIsAvailable() {
+        val items = buildSubtitleLanguageItems(
+            subtitleTracks = emptyList(),
+            addonSubtitles = emptyList(),
+            preferredLanguages = listOf("en"),
+            showOnlyPreferredLanguages = true,
+            selectedLanguageKey = SubtitleOffLanguageKey,
+        )
+
+        assertEquals(0, items.first { it.key == "ar" }.count)
+        assertEquals(1, items.count { it.key == "ar" })
+    }
+
+    @Test
+    fun arabicLanguageEntrySurvivesPreferredOnlyFiltering() {
+        val items = buildSubtitleLanguageItems(
+            subtitleTracks = listOf(subtitleTrack(index = 0, language = "en")),
+            addonSubtitles = emptyList(),
+            preferredLanguages = listOf("en"),
+            showOnlyPreferredLanguages = true,
+            selectedLanguageKey = SubtitleOffLanguageKey,
+        )
+
+        assertTrue(items.any { it.key == "ar" })
     }
 
     @Test

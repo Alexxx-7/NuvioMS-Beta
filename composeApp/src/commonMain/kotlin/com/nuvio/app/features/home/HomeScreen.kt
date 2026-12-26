@@ -1071,7 +1071,8 @@ fun HomeScreen(
         addonManifestsLoading = addonManifestsLoading,
         homeCatalogLoading = homeUiState.isLoading,
     )
-    val showNoSources = !hasActiveAddons && !hasServerLibraries && !hasRenderableCollectionRows
+    val showNoSources = !hasActiveAddons && !hasServerLibraries && !hasRenderableCollectionRows &&
+        homeUiState.sections.isEmpty() && homeUiState.heroItems.isEmpty()
     val initialContentReady = hasRenderableHomeRows || (showNoSources && !isInitialHomeContentLoading)
     var initialContentReported by remember { mutableStateOf(false) }
 

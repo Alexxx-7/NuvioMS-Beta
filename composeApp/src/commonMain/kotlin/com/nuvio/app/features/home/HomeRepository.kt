@@ -96,7 +96,11 @@ object HomeRepository {
             activeJob?.cancel()
             activeJob = null
             activeRequestKey = null
-            cachedSections = emptyMap()
+            // The add-on manifest may be unavailable offline. Restore the complete saved
+            // section descriptors and items instead of clearing the catalog that was cached.
+            cachedSections = persistedHomeSections.mapNotNull { (key, stored) ->
+                stored.toHomeCatalogSection(key)?.let { key to it }
+            }.toMap()
             lastErrorMessage = null
             publishCurrentState(
                 isLoading = false,
@@ -160,11 +164,7 @@ object HomeRepository {
                 cachedSections = loadedSections.toMap()
                 OfflineMetadataCache.saveHomeSections(
                     cachedSections.values.associate { section ->
-                        section.key to StoredHomeCatalogItems(
-                            items = section.items,
-                            availableItemCount = section.availableItemCount,
-                            hasMore = section.hasMore,
-                        )
+                        section.key to section.toStoredHomeCatalogItems()
                     },
                 )
                 lastErrorMessage = firstErrorMessage
@@ -188,11 +188,7 @@ object HomeRepository {
             cachedSections = loadedSections.toMap()
             OfflineMetadataCache.saveHomeSections(
                 cachedSections.values.associate { section ->
-                    section.key to StoredHomeCatalogItems(
-                        items = section.items,
-                        availableItemCount = section.availableItemCount,
-                        hasMore = section.hasMore,
-                    )
+                    section.key to section.toStoredHomeCatalogItems()
                 },
             )
             lastErrorMessage = firstErrorMessage
@@ -266,22 +262,35 @@ object HomeRepository {
         fun HomeCatalogSection.withPosterOverlay(): HomeCatalogSection =
             copy(items = items.reapplyCustomPosterUrls(posterPattern))
 
-        val sections = currentDefinitions
-            .sortedBy { definition -> preferences[definition.key]?.order ?: Int.MAX_VALUE }
-            .mapNotNull { definition ->
-                val preference = preferences[definition.key]
-                if (preference?.enabled == false) return@mapNotNull null
+        val sections = if (currentDefinitions.isNotEmpty()) {
+            currentDefinitions
+                .sortedBy { definition -> preferences[definition.key]?.order ?: Int.MAX_VALUE }
+                .mapNotNull { definition ->
+                    val preference = preferences[definition.key]
+                    if (preference?.enabled == false) return@mapNotNull null
 
-                val section = cachedSections[definition.cacheKey]
-                    ?.withPosterOverlay()
-                    ?.withReleaseFilter()
-                    ?: return@mapNotNull null
-                if (section.items.isEmpty()) return@mapNotNull null
-                val customTitle = preference?.customTitle.orEmpty()
-                section.copy(
-                    title = customTitle.ifBlank { definition.titleFor(snapshot.showCatalogType) },
-                )
-            }
+                    val section = cachedSections[definition.cacheKey]
+                        ?.withPosterOverlay()
+                        ?.withReleaseFilter()
+                        ?: return@mapNotNull null
+                    if (section.items.isEmpty()) return@mapNotNull null
+                    val customTitle = preference?.customTitle.orEmpty()
+                    section.copy(
+                        title = customTitle.ifBlank { definition.titleFor(snapshot.showCatalogType) },
+                    )
+                }
+        } else {
+            // Offline cold start: use the section descriptors saved with the catalog payload.
+            cachedSections.values
+                .sortedBy { section -> preferences[section.key]?.order ?: Int.MAX_VALUE }
+                .mapNotNull { section ->
+                    val preference = preferences[section.key]
+                    if (preference?.enabled == false || section.items.isEmpty()) return@mapNotNull null
+                    section.withPosterOverlay().withReleaseFilter().copy(
+                        title = preference?.customTitle?.takeIf { it.isNotBlank() } ?: section.title,
+                    )
+                }
+        }
 
         if (snapshot.heroEnabled && !heroSourcesResolved) {
             _uiState.value = HomeUiState(
@@ -295,9 +304,13 @@ object HomeRepository {
 
         val catalogHeroItems = if (snapshot.heroEnabled) {
             val heroRandom = Random((requestKey?.hashCode() ?: 0).absoluteValue + 1)
-            currentDefinitions
-                .filter { definition -> preferences[definition.key]?.heroSourceEnabled != false }
-                .mapNotNull { definition -> cachedSections[definition.cacheKey] }
+            (if (currentDefinitions.isNotEmpty()) {
+                currentDefinitions
+                    .filter { definition -> preferences[definition.key]?.heroSourceEnabled != false }
+                    .mapNotNull { definition -> cachedSections[definition.cacheKey] }
+            } else {
+                cachedSections.values.filter { section -> preferences[section.key]?.heroSourceEnabled != false }
+            })
                 .map { section -> section.withPosterOverlay().withReleaseFilter() }
                 .flatMap { section -> section.items }
                 .distinctBy { item -> "${item.type}:${item.id}" }

@@ -1,6 +1,7 @@
 package com.nuvio.app.features.home
 
 import com.nuvio.app.features.details.MetaDetails
+import com.nuvio.app.features.catalog.CatalogTarget
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
@@ -11,7 +12,91 @@ internal data class StoredHomeCatalogItems(
     val items: List<MetaPreview> = emptyList(),
     val availableItemCount: Int = 0,
     val hasMore: Boolean = false,
+    val title: String? = null,
+    val subtitle: String? = null,
+    val addonName: String? = null,
+    val targetKind: String? = null,
+    val manifestUrl: String? = null,
+    val contentType: String? = null,
+    val catalogId: String? = null,
+    val genre: String? = null,
+    val supportsPagination: Boolean = false,
+    val serverConnectionId: String? = null,
+    val serverLibraryId: String? = null,
+    val serverCollectionId: String? = null,
 )
+
+internal fun StoredHomeCatalogItems.toHomeCatalogSection(key: String): HomeCatalogSection? {
+    val type = contentType?.takeIf { it.isNotBlank() } ?: items.firstOrNull()?.type ?: return null
+    val target = when (targetKind?.lowercase()) {
+        "server" -> serverConnectionId?.takeIf { it.isNotBlank() }?.let { connectionId ->
+            CatalogTarget.Server(connectionId, serverLibraryId ?: catalogId, type, serverCollectionId)
+        }
+        else -> CatalogTarget.Addon(
+            manifestUrl = manifestUrl.orEmpty(),
+            contentType = type,
+            catalogId = catalogId?.takeIf { it.isNotBlank() } ?: key,
+            genre = genre,
+            supportsPagination = supportsPagination,
+        )
+    } ?: CatalogTarget.Addon(
+        manifestUrl = manifestUrl.orEmpty(),
+        contentType = type,
+        catalogId = catalogId?.takeIf { it.isNotBlank() } ?: key,
+        genre = genre,
+        supportsPagination = supportsPagination,
+    )
+    return HomeCatalogSection(
+        key = key,
+        title = title?.takeIf { it.isNotBlank() } ?: key,
+        subtitle = subtitle ?: addonName.orEmpty(),
+        addonName = addonName.orEmpty(),
+        target = target,
+        items = items,
+        availableItemCount = availableItemCount,
+        hasMore = hasMore,
+    )
+}
+
+internal fun HomeCatalogSection.toStoredHomeCatalogItems(): StoredHomeCatalogItems {
+    val targetFields = when (val value = target) {
+        is CatalogTarget.Addon -> StoredHomeCatalogItems(
+            title = title,
+            subtitle = subtitle,
+            addonName = addonName,
+            targetKind = "addon",
+            manifestUrl = value.manifestUrl,
+            contentType = value.contentType,
+            catalogId = value.catalogId,
+            genre = value.genre,
+            supportsPagination = value.supportsPagination,
+        )
+        is CatalogTarget.Server -> StoredHomeCatalogItems(
+            title = title,
+            subtitle = subtitle,
+            addonName = addonName,
+            targetKind = "server",
+            contentType = value.contentType,
+            catalogId = value.libraryId,
+            supportsPagination = value.supportsPagination,
+            serverConnectionId = value.connectionId,
+            serverLibraryId = value.libraryId,
+            serverCollectionId = value.collectionId,
+        )
+        else -> StoredHomeCatalogItems(
+            title = title,
+            subtitle = subtitle,
+            addonName = addonName,
+            contentType = value.contentType,
+            supportsPagination = value.supportsPagination,
+        )
+    }
+    return targetFields.copy(
+        items = items,
+        availableItemCount = availableItemCount,
+        hasMore = hasMore,
+    )
+}
 
 @Serializable
 internal data class StoredMetaDetailsEntry(
