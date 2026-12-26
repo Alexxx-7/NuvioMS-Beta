@@ -50,6 +50,7 @@ object TelegramMediaMatchScorer {
         target: LocalMediaFilenameHint,
         fileName: String,
         caption: String = "",
+        aliases: List<String> = emptyList(),
     ): Int? = listOfNotNull(
         LocalMediaFilenameParser.parse(fileName),
         LocalMediaFilenameParser.parse(caption),
@@ -61,7 +62,8 @@ object TelegramMediaMatchScorer {
         } else if (parsed.isEpisode) {
             return@mapNotNull null
         }
-        val titleScore = titleSimilarity(target.title, parsed.title)
+        val titleScore = (listOf(target.title) + aliases)
+            .maxOfOrNull { titleSimilarity(it, parsed.title) } ?: 0
         if (titleScore < MIN_TITLE_SCORE) return@mapNotNull null
         if (target.year != null && parsed.year != null &&
             kotlin.math.abs(target.year - parsed.year) > 1
