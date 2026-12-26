@@ -43,6 +43,7 @@ actual fun TelegramSettingsScreen(
 ) {
     val auth by TelegramTdlibPlatform.state.collectAsStateWithLifecycle()
     val chats by TelegramTdlibPlatform.chats.collectAsStateWithLifecycle()
+    val selectedChats by TelegramTdlibPlatform.selectedChats.collectAsStateWithLifecycle()
     val videos by TelegramTdlibPlatform.videos.collectAsStateWithLifecycle()
     val downloads by TelegramTdlibPlatform.downloads.collectAsStateWithLifecycle()
 
@@ -141,13 +142,24 @@ actual fun TelegramSettingsScreen(
                     Text("Choose a chat or channel to index recent video messages. Media is not downloaded during indexing.")
                 }
                 items(chats, key = { it.id }) { chat ->
-                    Card(Modifier.fillMaxWidth().clickable {
-                        selectedChat = chat.id
-                        TelegramTdlibPlatform.indexChat(chat.id)
-                    }) {
-                        Column(Modifier.padding(14.dp)) {
+                    Card(Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text(chat.title, style = MaterialTheme.typography.titleMedium)
-                            Text(if (selectedChat == chat.id) "Selected · indexing recent videos" else "Tap to scan recent videos", style = MaterialTheme.typography.bodySmall)
+                            Text(
+                                if (chat.id in selectedChats) "Personal source selected" else "Personal source not selected",
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Button(onClick = { TelegramTdlibPlatform.toggleSelectedChat(chat.id) }) {
+                                    Text(if (chat.id in selectedChats) "Remove source" else "Select source")
+                                }
+                                Button(onClick = {
+                                    selectedChat = chat.id
+                                    TelegramTdlibPlatform.indexChat(chat.id)
+                                }) {
+                                    Text(if (selectedChat == chat.id) "Rescan source" else "Scan recent videos")
+                                }
+                            }
                         }
                     }
                 }
@@ -194,7 +206,11 @@ actual fun TelegramSettingsScreen(
                                     }, enabled = matchingFileId != video.fileId) {
                                         Text(if (matchingFileId == video.fileId) "Searching TMDB…" else "Find TMDB match")
                                     }
-                                    matchCandidates[video.fileId].orEmpty().take(5).forEach { candidate ->
+                                    val rankedCandidates = hint?.let {
+                                        TelegramMediaMatchScorer.rank(it, matchCandidates[video.fileId].orEmpty())
+                                    }.orEmpty()
+                                    rankedCandidates.take(5).forEach { ranked ->
+                                        val candidate = ranked.preview
                                         Button(onClick = {
                                             scope.launch {
                                                 runCatching {
