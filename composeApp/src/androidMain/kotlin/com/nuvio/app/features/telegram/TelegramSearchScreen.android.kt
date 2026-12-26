@@ -352,6 +352,14 @@ actual fun TelegramSearchScreen(
                             Text(video.fileName, style = MaterialTheme.typography.titleMedium)
                             Text(result.sourceTitle, style = MaterialTheme.typography.bodySmall)
                             if (video.caption.isNotBlank()) Text(video.caption, style = MaterialTheme.typography.bodySmall)
+                            if (downloadState == TelegramDownloadState.COMPLETE) {
+                                Text(
+                                    if (video.importedUri != null) "Added to Your Media"
+                                    else "Downloaded to Telegram storage. Select a Your Media folder to import it automatically.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = if (video.importedUri != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
                             Text(
                                 "Match ${ranked.second}% · ${when (ranked.third) { 4 -> "2160p / 4K"; 3 -> "1080p"; 2 -> "720p"; 1 -> "480p"; else -> "Quality unknown" }}",
                                 style = MaterialTheme.typography.labelMedium,
