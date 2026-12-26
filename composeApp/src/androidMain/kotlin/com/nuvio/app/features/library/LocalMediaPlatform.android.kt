@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.provider.DocumentsContract
+import android.webkit.MimeTypeMap
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
@@ -40,6 +41,38 @@ actual object LocalMediaPlatform {
             ?.edit()
             ?.putString(folderUriKey, uri.toString())
             ?.apply()
+    }
+
+    /**
+     * Copies a completed Telegram download into the folder selected for Your Media.
+     * The original TDLib cache file is retained so playback and Telegram resume remain safe.
+     */
+    fun importTelegramDownload(sourceFile: java.io.File, displayName: String): String? {
+        val context = appContext ?: return null
+        val treeUri = savedTreeUri() ?: return null
+        if (!sourceFile.isFile || sourceFile.length() <= 0L) return null
+        return runCatching {
+            val rootId = DocumentsContract.getTreeDocumentId(treeUri)
+            val rootUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, rootId)
+            val extension = displayName.substringAfterLast('.', "").lowercase()
+            val mimeType = MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension) ?: "video/*"
+            val destination = DocumentsContract.createDocument(
+                context.contentResolver,
+                rootUri,
+                mimeType,
+                displayName,
+            ) ?: return@runCatching null
+            val copiedBytes = context.contentResolver.openOutputStream(destination, "w")?.use { output ->
+                sourceFile.inputStream().use { input -> input.copyTo(output) }
+            } ?: 0L
+            if (copiedBytes <= 0L) {
+                runCatching { DocumentsContract.deleteDocument(context.contentResolver, destination) }
+                return@runCatching null
+            }
+            cachedScanResult = null
+            cachedScanAtMillis = 0L
+            destination.toString()
+        }.getOrNull()
     }
 
     actual fun findSiblingSubtitles(videoUri: String, displayName: String): List<StreamSubtitle> {
