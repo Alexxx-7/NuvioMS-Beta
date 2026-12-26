@@ -108,6 +108,7 @@ actual fun TelegramSearchScreen(
         val title = selectedTitle ?: return@LaunchedEffect
         if (
             auth.status != TelegramAuthStatus.AUTHORIZED ||
+            attemptedTitleQueries.size >= 2 ||
             searchState.query !in attemptedTitleQueries ||
             searchState.results.isNotEmpty() ||
             searchState.isLoading ||
