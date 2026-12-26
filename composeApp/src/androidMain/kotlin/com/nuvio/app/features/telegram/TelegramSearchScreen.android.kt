@@ -220,7 +220,7 @@ actual fun TelegramSearchScreen(
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
                     label = { Text("Search movies and series") },
-                    placeholder = { Text("Enter a title") },
+                    placeholder = { Text("Title, original title or translated title") },
                 )
                 Button(
                     onClick = {
