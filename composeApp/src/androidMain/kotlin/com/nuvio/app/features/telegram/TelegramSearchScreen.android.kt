@@ -318,6 +318,9 @@ actual fun TelegramSearchScreen(
                                     }
                                 } else {
                                     seasons = emptyList()
+                                    if (auth.status == TelegramAuthStatus.AUTHORIZED) {
+                                        TelegramTdlibPlatform.searchPublicPosts(title.name)
+                                    }
                                 }
                             },
                         )
@@ -338,28 +341,27 @@ actual fun TelegramSearchScreen(
 
             if (searchExpanded) selectedTitle?.let { title ->
                 item {
-                    Card(Modifier.fillMaxWidth()) {
-                        Row(
-                            Modifier.padding(10.dp),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    Row(
+                        Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    ) {
+                        HomePosterCard(
+                            item = title,
+                            modifier = Modifier.size(width = 104.dp, height = 156.dp),
+                        )
+                        Column(
+                            Modifier.weight(1f).padding(top = 8.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
-                            AsyncImage(
-                                model = title.poster,
-                                contentDescription = title.name,
-                                modifier = Modifier.size(width = 64.dp, height = 96.dp),
-                                contentScale = ContentScale.Crop,
-                            )
-                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text(title.name, style = MaterialTheme.typography.titleMedium)
-                                Text("${title.type} · ${title.releaseInfo.orEmpty()}", style = MaterialTheme.typography.bodySmall)
-                                Button(onClick = {
-                                    selectedTitle = null
-                                    selectedSeason = null
-                                    selectedEpisode = null
-                                    episodes = emptyList()
-                                    TelegramTdlibPlatform.clearPublicSearch()
-                                }) { Text("Choose another title") }
-                            }
+                            Text(title.name, style = MaterialTheme.typography.titleMedium)
+                            Text("${title.type} · ${title.releaseInfo.orEmpty()}", style = MaterialTheme.typography.bodySmall)
+                            Button(onClick = {
+                                selectedTitle = null
+                                selectedSeason = null
+                                selectedEpisode = null
+                                episodes = emptyList()
+                                TelegramTdlibPlatform.clearPublicSearch()
+                            }) { Text("Choose another title") }
                         }
                     }
                 }
@@ -397,6 +399,10 @@ actual fun TelegramSearchScreen(
                                 Modifier.fillMaxWidth().clickable {
                                     selectedEpisode = episode.episodeNumber
                                     TelegramTdlibPlatform.clearPublicSearch()
+                                    if (auth.status == TelegramAuthStatus.AUTHORIZED && selectedSeason != null) {
+                                        val episodeQuery = "${title.name} S${selectedSeason!!.toString().padStart(2, '0')}E${episode.episodeNumber.toString().padStart(2, '0')}"
+                                        TelegramTdlibPlatform.searchPublicPosts(episodeQuery)
+                                    }
                                 },
                             ) {
                                 Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
