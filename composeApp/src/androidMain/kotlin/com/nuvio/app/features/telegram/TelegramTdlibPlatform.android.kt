@@ -152,6 +152,13 @@ object TelegramTdlibPlatform {
                             poster = item.optString("poster").takeIf(String::isNotBlank),
                             releaseInfo = item.optString("releaseInfo").takeIf(String::isNotBlank),
                             originalTitle = item.optString("originalTitle").takeIf(String::isNotBlank),
+                            alternativeTitles = item.optJSONArray("alternativeTitles")?.let { aliases ->
+                                buildList {
+                                    for (index in 0 until aliases.length()) {
+                                        aliases.optString(index).takeIf(String::isNotBlank)?.let(::add)
+                                    }
+                                }
+                            }.orEmpty(),
                         ))
                     }
                 }
@@ -170,6 +177,9 @@ object TelegramTdlibPlatform {
                 put("type", preview.type)
                 put("name", preview.name)
                 put("originalTitle", preview.originalTitle.orEmpty())
+                put("alternativeTitles", JSONArray().apply {
+                    preview.alternativeTitles.forEach(::put)
+                })
                 put("poster", preview.poster.orEmpty())
                 put("releaseInfo", preview.releaseInfo.orEmpty())
             })
