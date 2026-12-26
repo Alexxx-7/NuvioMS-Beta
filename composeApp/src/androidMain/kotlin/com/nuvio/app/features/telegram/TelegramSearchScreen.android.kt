@@ -121,12 +121,12 @@ actual fun TelegramSearchScreen(
             }
         }
 
-        if (auth.status != TelegramAuthStatus.AUTHORIZED) {
+        if (auth.status != TelegramAuthStatus.AUTHORIZED && !searchExpanded) {
             item {
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text("Connect your Telegram account", style = MaterialTheme.typography.titleMedium)
-                        Text("Sign in from Settings → Telegram to use Telegram's native public-post search and stream matched files.")
+                        Text("Your personal sources and Telegram playback require sign-in. Public title discovery through TMDB remains available separately.")
                     }
                 }
             }
@@ -203,6 +203,17 @@ actual fun TelegramSearchScreen(
         } else {
             item {
                 Button(onClick = { searchExpanded = false }) { Text("Collapse search") }
+                if (auth.status != TelegramAuthStatus.AUTHORIZED) {
+                    Card(Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text("Telegram connection required", style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                "You can search and identify titles with TMDB now. Connect Telegram in Settings to query public posts and play or download Telegram results.",
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                        }
+                    }
+                }
                 OutlinedTextField(
                     value = query,
                     onValueChange = { query = it },
@@ -400,9 +411,15 @@ actual fun TelegramSearchScreen(
                                 error = null
                                 TelegramTdlibPlatform.searchPublicPosts(searchQuery)
                             },
-                            enabled = !searchState.isLoading,
+                            enabled = auth.status == TelegramAuthStatus.AUTHORIZED && !searchState.isLoading,
                         ) {
-                            Text(if (searchState.isLoading) "Searching…" else "Search Telegram links")
+                            Text(
+                                when {
+                                    auth.status != TelegramAuthStatus.AUTHORIZED -> "Connect Telegram to search links"
+                                    searchState.isLoading -> "Searching…"
+                                    else -> "Search Telegram links"
+                                },
+                            )
                         }
                         if (title.type.equals("series", true)) {
                             Text("Selected: S${selectedSeason} · E${selectedEpisode}", style = MaterialTheme.typography.bodySmall)
