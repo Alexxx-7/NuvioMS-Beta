@@ -555,6 +555,7 @@ actual fun TelegramSearchScreen(
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Button(onClick = {
                                     runCatching {
+                                        selectedTitle?.let { TelegramTdlibPlatform.saveMatch(video.fileId, it) }
                                         val streamUrl = TelegramTdlibPlatform.streamVideo(video.fileId)
                                         onPlayVideo(
                                             streamUrl,
@@ -569,7 +570,10 @@ actual fun TelegramSearchScreen(
                                     }.onFailure { error = it.message ?: "Could not start Telegram playback" }
                                 }) { Text("Play") }
                                 Button(
-                                    onClick = { TelegramTdlibPlatform.downloadVideo(video.fileId) },
+                                    onClick = {
+                                        selectedTitle?.let { TelegramTdlibPlatform.saveMatch(video.fileId, it) }
+                                        TelegramTdlibPlatform.downloadVideo(video.fileId)
+                                    },
                                     enabled = downloadState != TelegramDownloadState.COMPLETE &&
                                         downloadState != TelegramDownloadState.DOWNLOADING &&
                                         downloadState != TelegramDownloadState.STARTING,
