@@ -1362,6 +1362,7 @@ object TmdbMetadataService {
                 id = "tmdb:${item.id}",
                 type = if (isEpisode) "series" else "movie",
                 name = name,
+                originalTitle = (item.originalTitle ?: item.originalName)?.trim()?.takeIf(String::isNotBlank),
                 poster = poster,
                 banner = buildImageUrl(item.backdropPath, "w780"),
                 description = item.overview?.takeIf(String::isNotBlank),
