@@ -75,6 +75,41 @@ actual fun TelegramSearchScreen(
         if (auth.status == TelegramAuthStatus.AUTHORIZED) TelegramTdlibPlatform.loadChats()
     }
 
+    LaunchedEffect(
+        selectedTitle?.id,
+        selectedSeason,
+        selectedEpisode,
+        searchState.query,
+        searchState.results.size,
+        searchState.isLoading,
+        auth.status,
+    ) {
+        val title = selectedTitle ?: return@LaunchedEffect
+        val originalTitle = title.originalTitle?.trim().orEmpty()
+        if (
+            auth.status != TelegramAuthStatus.AUTHORIZED ||
+            originalTitle.isBlank() ||
+            originalTitle.equals(title.name, true) ||
+            searchState.results.isNotEmpty() ||
+            searchState.isLoading ||
+            searchState.errorMessage != null ||
+            searchState.freeSearchLimitReached
+        ) return@LaunchedEffect
+        val suffix = if (title.type.equals("series", true)) {
+            val season = selectedSeason ?: return@LaunchedEffect
+            val episode = selectedEpisode ?: return@LaunchedEffect
+            " S${season.toString().padStart(2, '0')}E${episode.toString().padStart(2, '0')}"
+        } else ""
+        val primaryQuery = title.name + suffix
+        if (searchState.query == primaryQuery) {
+            TelegramTdlibPlatform.searchPublicPosts(originalTitle + suffix)
+        }
+    }
+
+    val targetAliases = remember(selectedTitle) {
+        selectedTitle?.originalTitle?.trim()?.takeIf { it.isNotBlank() && !it.equals(selectedTitle.name, true) }
+            ?.let(::listOf).orEmpty()
+    }
     val targetHint = remember(selectedTitle, selectedSeason, selectedEpisode) {
         selectedTitle?.let { title ->
             LocalMediaFilenameHint(
@@ -85,13 +120,14 @@ actual fun TelegramSearchScreen(
             )
         }
     }
-    val rankedResults = remember(searchState.results, targetHint) {
+    val rankedResults = remember(searchState.results, targetHint, targetAliases) {
         val hint = targetHint ?: return@remember emptyList()
         searchState.results.mapNotNull { result ->
             val score = TelegramMediaMatchScorer.scoreFile(
                 target = hint,
                 fileName = result.video.fileName,
                 caption = result.video.caption,
+                aliases = targetAliases,
             ) ?: return@mapNotNull null
             Triple(result, score, TelegramMediaMatchScorer.qualityScore(result.video.fileName))
         }.sortedWith(
