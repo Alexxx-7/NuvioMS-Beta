@@ -366,6 +366,9 @@ actual fun TelegramSearchScreen(
                             verticalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
                             Text(title.name, style = MaterialTheme.typography.titleMedium)
+                            if (!title.originalTitle.isNullOrBlank() && !title.originalTitle.equals(title.name, true)) {
+                                Text("Original: ${title.originalTitle}", style = MaterialTheme.typography.bodySmall)
+                            }
                             Text(
                                 "${title.type} · ${title.releaseInfo.orEmpty()}",
                                 style = MaterialTheme.typography.bodySmall,
@@ -391,6 +394,9 @@ actual fun TelegramSearchScreen(
                             verticalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
                             Text(title.name, style = MaterialTheme.typography.titleMedium)
+                            if (!title.originalTitle.isNullOrBlank() && !title.originalTitle.equals(title.name, true)) {
+                                Text("Original: ${title.originalTitle}", style = MaterialTheme.typography.bodySmall)
+                            }
                             Text("${title.type} · ${title.releaseInfo.orEmpty()}", style = MaterialTheme.typography.bodySmall)
                             Button(onClick = {
                                 selectedTitle = null
