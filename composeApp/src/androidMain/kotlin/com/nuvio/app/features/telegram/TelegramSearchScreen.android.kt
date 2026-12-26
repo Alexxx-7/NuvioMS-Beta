@@ -26,11 +26,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import coil3.compose.AsyncImage
 import com.nuvio.app.features.home.MetaPreview
+import com.nuvio.app.features.home.components.HomePosterCard
 import com.nuvio.app.features.library.LocalMediaFilenameHint
 import com.nuvio.app.features.tmdb.TmdbMetadataService
 import kotlinx.coroutines.async
@@ -275,50 +274,48 @@ actual fun TelegramSearchScreen(
             if (searchExpanded && titleResults.isNotEmpty() && selectedTitle == null) {
                 item { Text("TMDB titles", style = MaterialTheme.typography.titleMedium) }
                 items(titleResults, key = { it.type + ":" + it.id }) { title ->
-                    Card(
-                        Modifier.fillMaxWidth().clickable {
-                            selectedTitle = title
-                            selectedSeason = null
-                            selectedEpisode = null
-                            episodes = emptyList()
-                            error = null
-                            if (title.type.equals("series", true)) {
-                                loadingSeasons = true
-                                scope.launch {
-                                    seasons = runCatching {
-                                        TmdbMetadataService.fetchSeriesSeasons(title.id)
-                                    }.getOrElse {
-                                        error = it.message ?: "Could not load seasons from TMDB"
-                                        emptyList()
-                                    }
-                                    loadingSeasons = false
-                                    if (seasons.isEmpty() && error == null) {
-                                        error = "No seasons were returned by TMDB."
-                                    }
-                                }
-                            } else {
-                                seasons = emptyList()
-                            }
-                        },
+                    Row(
+                        Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
                     ) {
-                        Row(
-                            Modifier.padding(10.dp),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        HomePosterCard(
+                            item = title,
+                            modifier = Modifier.size(width = 104.dp, height = 156.dp),
+                            onClick = {
+                                selectedTitle = title
+                                selectedSeason = null
+                                selectedEpisode = null
+                                episodes = emptyList()
+                                error = null
+                                if (title.type.equals("series", true)) {
+                                    loadingSeasons = true
+                                    scope.launch {
+                                        seasons = runCatching {
+                                            TmdbMetadataService.fetchSeriesSeasons(title.id)
+                                        }.getOrElse {
+                                            error = it.message ?: "Could not load seasons from TMDB"
+                                            emptyList()
+                                        }
+                                        loadingSeasons = false
+                                        if (seasons.isEmpty() && error == null) {
+                                            error = "No seasons were returned by TMDB."
+                                        }
+                                    }
+                                } else {
+                                    seasons = emptyList()
+                                }
+                            },
+                        )
+                        Column(
+                            Modifier.weight(1f).padding(top = 8.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
-                            AsyncImage(
-                                model = title.poster,
-                                contentDescription = title.name,
-                                modifier = Modifier.size(width = 64.dp, height = 96.dp),
-                                contentScale = ContentScale.Crop,
+                            Text(title.name, style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                "${title.type} · ${title.releaseInfo.orEmpty()}",
+                                style = MaterialTheme.typography.bodySmall,
                             )
-                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text(title.name, style = MaterialTheme.typography.titleMedium)
-                                Text(
-                                    "${title.type} · ${title.releaseInfo.orEmpty()}",
-                                    style = MaterialTheme.typography.bodySmall,
-                                )
-                                Text("Tap to select", style = MaterialTheme.typography.labelMedium)
-                            }
+                            Text("Select this title to continue", style = MaterialTheme.typography.labelMedium)
                         }
                     }
                 }
