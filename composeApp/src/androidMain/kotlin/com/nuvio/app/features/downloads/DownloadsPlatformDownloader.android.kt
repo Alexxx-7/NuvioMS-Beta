@@ -7,11 +7,13 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.takeWhile
 import java.io.File
+import com.nuvio.app.features.library.LocalMediaPlatform
 import java.net.URI
 
 internal actual object DownloadsPlatformDownloader {
@@ -52,7 +54,21 @@ internal actual object DownloadsPlatformDownloader {
                     val item = current.item
                     when (item.status) {
                         DownloadStatus.Downloading -> onProgress(item.downloadedBytes, item.totalBytes)
-                        DownloadStatus.Completed -> onSuccess(checkNotNull(item.localFileUri), item.totalBytes)
+                        DownloadStatus.Completed -> {
+                            val localFileUri = checkNotNull(item.localFileUri)
+                            val completedFile = localFileUri.toLocalFileOrNull()
+                            if (completedFile != null) {
+                                withContext(Dispatchers.IO) {
+                                    runCatching {
+                                        LocalMediaPlatform.copyCompletedDownloadToYourMedia(
+                                            completedFile,
+                                            item.fileName,
+                                        )
+                                    }
+                                }
+                            }
+                            onSuccess(localFileUri, item.totalBytes)
+                        }
                         DownloadStatus.Failed -> onFailure(item.errorMessage ?: "Download failed")
                         DownloadStatus.Paused -> onPaused()
                     }
