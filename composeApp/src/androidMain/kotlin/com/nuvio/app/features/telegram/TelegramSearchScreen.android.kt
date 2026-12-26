@@ -77,27 +77,38 @@ actual fun TelegramSearchScreen(
     var loadingEpisodes by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var sharedFolderPickerRequested by remember { mutableStateOf(false) }
+    var attemptedTitleQueries by remember { mutableStateOf<Set<String>>(emptySet()) }
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(auth.status) {
         if (auth.status == TelegramAuthStatus.AUTHORIZED) TelegramTdlibPlatform.loadChats()
     }
 
+    LaunchedEffect(selectedTitle?.id) {
+        val title = selectedTitle ?: return@LaunchedEffect
+        val aliases = runCatching {
+            TmdbMetadataService.fetchAlternativeTitles(title.id, title.type)
+        }.getOrDefault(emptyList())
+        if (selectedTitle?.id == title.id) {
+            selectedTitle = title.copy(alternativeTitles = aliases)
+        }
+    }
+
     LaunchedEffect(
         selectedTitle?.id,
+        selectedTitle?.alternativeTitles,
         selectedSeason,
         selectedEpisode,
         searchState.query,
         searchState.results.size,
         searchState.isLoading,
         auth.status,
+        attemptedTitleQueries,
     ) {
         val title = selectedTitle ?: return@LaunchedEffect
-        val originalTitle = title.originalTitle?.trim().orEmpty()
         if (
             auth.status != TelegramAuthStatus.AUTHORIZED ||
-            originalTitle.isBlank() ||
-            originalTitle.equals(title.name, true) ||
+            searchState.query !in attemptedTitleQueries ||
             searchState.results.isNotEmpty() ||
             searchState.isLoading ||
             searchState.errorMessage != null ||
@@ -108,16 +119,23 @@ actual fun TelegramSearchScreen(
             val episode = selectedEpisode ?: return@LaunchedEffect
             " S${season.toString().padStart(2, '0')}E${episode.toString().padStart(2, '0')}"
         } else ""
-        val primaryQuery = title.name + suffix
-        if (searchState.query == primaryQuery) {
-            TelegramTdlibPlatform.searchPublicPosts(originalTitle + suffix)
+        val nextAlias = (listOfNotNull(title.originalTitle) + title.alternativeTitles)
+            .map(String::trim)
+            .filter { it.isNotBlank() && !it.equals(title.name, true) }
+            .map { it + suffix }
+            .firstOrNull { it !in attemptedTitleQueries }
+        if (nextAlias != null) {
+            attemptedTitleQueries = attemptedTitleQueries + nextAlias
+            TelegramTdlibPlatform.searchPublicPosts(nextAlias)
         }
     }
 
     val targetAliases = remember(selectedTitle) {
-        val original = selectedTitle?.originalTitle?.trim()
-        if (original.isNullOrBlank() || original.equals(selectedTitle?.name, true)) emptyList()
-        else listOf(original)
+        val title = selectedTitle ?: return@remember emptyList()
+        (listOfNotNull(title.originalTitle) + title.alternativeTitles)
+            .map(String::trim)
+            .filter { it.isNotBlank() && !it.equals(title.name, true) }
+            .distinctBy { it.lowercase() }
     }
     val targetHint = remember(selectedTitle, selectedSeason, selectedEpisode) {
         selectedTitle?.let { title ->
@@ -288,6 +306,7 @@ actual fun TelegramSearchScreen(
                         loadingTitles = true
                         error = null
                         selectedTitle = null
+                        attemptedTitleQueries = emptySet()
                         seasons = emptyList()
                         episodes = emptyList()
                         selectedSeason = null
@@ -364,6 +383,7 @@ actual fun TelegramSearchScreen(
                                 } else {
                                     seasons = emptyList()
                                     if (auth.status == TelegramAuthStatus.AUTHORIZED) {
+                                        attemptedTitleQueries = setOf(title.name)
                                         TelegramTdlibPlatform.searchPublicPosts(title.name)
                                     }
                                 }
@@ -453,6 +473,7 @@ actual fun TelegramSearchScreen(
                                     TelegramTdlibPlatform.clearPublicSearch()
                                     if (auth.status == TelegramAuthStatus.AUTHORIZED && selectedSeason != null) {
                                         val episodeQuery = "${title.name} S${selectedSeason!!.toString().padStart(2, '0')}E${episode.episodeNumber.toString().padStart(2, '0')}"
+                                        attemptedTitleQueries = setOf(episodeQuery)
                                         TelegramTdlibPlatform.searchPublicPosts(episodeQuery)
                                     }
                                 },
@@ -479,6 +500,7 @@ actual fun TelegramSearchScreen(
                                     title.name
                                 }
                                 error = null
+                                attemptedTitleQueries = setOf(searchQuery)
                                 TelegramTdlibPlatform.searchPublicPosts(searchQuery)
                             },
                             enabled = auth.status == TelegramAuthStatus.AUTHORIZED && !searchState.isLoading,
