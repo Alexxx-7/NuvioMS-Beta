@@ -20,7 +20,6 @@ object TelegramMediaMatchScorer {
         candidates: List<MetaPreview>,
         aliasesById: Map<String, List<String>> = emptyMap(),
     ): List<RankedMatch> = candidates.mapNotNull { candidate ->
-        val expectedType = if (hint.isEpisode) "series" else "movie"
         if (candidate.type.equals("series", true) != hint.isEpisode) return@mapNotNull null
 
         val names = listOf(candidate.name) + aliasesById[candidate.id].orEmpty()
@@ -42,6 +41,44 @@ object TelegramMediaMatchScorer {
             .thenByDescending { it.preview.popularity ?: 0.0 }
             .thenBy { it.preview.name.lowercase() },
     )
+
+    fun scoreFile(
+        target: LocalMediaFilenameHint,
+        fileName: String,
+        caption: String = "",
+    ): Int? {
+        val parsed = LocalMediaFilenameParser.parse(fileName)
+            ?: LocalMediaFilenameParser.parse(caption)
+            ?: return null
+        if (target.isEpisode) {
+            if (!parsed.isEpisode || parsed.season != target.season || parsed.episode != target.episode) {
+                return null
+            }
+        } else if (parsed.isEpisode) {
+            return null
+        }
+        val titleScore = titleSimilarity(target.title, parsed.title)
+        if (titleScore < MIN_TITLE_SCORE) return null
+        val yearAdjustment = when {
+            target.year == null || parsed.year == null -> 0
+            target.year == parsed.year -> 12
+            kotlin.math.abs(target.year - parsed.year) == 1 -> -8
+            else -> -24
+        }
+        return (titleScore + yearAdjustment).coerceIn(0, 100)
+            .takeIf { it >= MIN_ACCEPTED_SCORE }
+    }
+
+    fun qualityScore(fileName: String): Int {
+        val normalized = fileName.lowercase()
+        return when {
+            Regex("""(?i)(2160p|4k)""").containsMatchIn(normalized) -> 4
+            Regex("""(?i)1080p""").containsMatchIn(normalized) -> 3
+            Regex("""(?i)720p""").containsMatchIn(normalized) -> 2
+            Regex("""(?i)480p""").containsMatchIn(normalized) -> 1
+            else -> 0
+        }
+    }
 
     private fun titleSimilarity(left: String, right: String): Int {
         val a = normalize(left)
