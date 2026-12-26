@@ -37,7 +37,16 @@ import kotlinx.coroutines.launch
 
 @Composable
 actual fun TelegramSearchScreen(
-    onPlayVideo: (sourceUrl: String, title: String, metaId: String, metaType: String, poster: String?) -> Unit,
+    onPlayVideo: (
+        sourceUrl: String,
+        title: String,
+        metaId: String,
+        metaType: String,
+        poster: String?,
+        sourceFilename: String,
+        seasonNumber: Int?,
+        episodeNumber: Int?,
+    ) -> Unit,
 ) {
     val auth by TelegramTdlibPlatform.state.collectAsStateWithLifecycle()
     val searchState by TelegramTdlibPlatform.publicSearch.collectAsStateWithLifecycle()
@@ -357,6 +366,9 @@ actual fun TelegramSearchScreen(
                                             selectedTitle?.id ?: "",
                                             selectedTitle?.type ?: "movie",
                                             selectedTitle?.poster,
+                                            video.fileName,
+                                            selectedSeason,
+                                            selectedEpisode,
                                         )
                                     }.onFailure { error = it.message ?: "Could not start Telegram playback" }
                                 }) { Text("Play") }
