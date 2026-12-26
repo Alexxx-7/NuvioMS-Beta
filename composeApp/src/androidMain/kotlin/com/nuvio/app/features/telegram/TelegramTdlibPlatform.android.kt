@@ -411,7 +411,7 @@ object TelegramTdlibPlatform {
             .takeIf { it.length in 2..5 && it.all(Char::isLetterOrDigit) }
             ?: return video.fileName
         val base = when {
-            matched.type.equals("series", true) && hint?.isEpisode == true -> {
+            matched.type.equals("series", true) && hint != null && hint.isEpisode -> {
                 "${matched.name} S${hint.season!!.toString().padStart(2, '0')}E${hint.episode!!.toString().padStart(2, '0')}"
             }
             matched.type.equals("movie", true) -> {
