@@ -11,9 +11,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -32,6 +36,10 @@ import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.home.components.HomePosterCard
 import com.nuvio.app.features.library.LocalMediaFilenameHint
 import com.nuvio.app.features.library.LocalMediaFolderPicker
+import com.nuvio.app.features.streams.StreamBadgePlacement
+import com.nuvio.app.features.streams.StreamBehaviorHints
+import com.nuvio.app.features.streams.StreamCard
+import com.nuvio.app.features.streams.StreamItem
 import com.nuvio.app.features.tmdb.TmdbMetadataService
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
@@ -528,32 +536,43 @@ actual fun TelegramSearchScreen(
                     val result = ranked.first
                     val video = result.video
                     val downloadState = downloads[video.fileId]
-                    Card(Modifier.fillMaxWidth()) {
-                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text(video.fileName, style = MaterialTheme.typography.titleMedium)
-                            Text(result.sourceTitle, style = MaterialTheme.typography.bodySmall)
-                            if (video.caption.isNotBlank()) Text(video.caption, style = MaterialTheme.typography.bodySmall)
-                            if (downloadState == TelegramDownloadState.COMPLETE) {
-                                Text(
-                                    if (video.importedUri != null) "Added to Your Media"
-                                    else "Downloaded to Telegram storage. Select a Your Media folder to import it automatically.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = if (video.importedUri != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                            Text(
-                                buildString {
-                                    append("Match ${ranked.second}% · ")
-                                    append(when (ranked.third) { 4 -> "2160p / 4K"; 3 -> "1080p"; 2 -> "720p"; 1 -> "480p"; else -> "Quality unknown" })
-                                    if (video.totalBytes > 0L) {
-                                        append(" · ")
-                                        append("%.1f MB".format(video.totalBytes / (1024.0 * 1024.0)))
-                                    }
-                                },
-                                style = MaterialTheme.typography.labelMedium,
-                            )
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Button(onClick = {
+                    val qualityLabel = when (ranked.third) {
+                        4 -> "2160p / 4K"
+                        3 -> "1080p"
+                        2 -> "720p"
+                        1 -> "480p"
+                        else -> "Quality unknown"
+                    }
+                    val streamItem = remember(result, ranked.second, qualityLabel) {
+                        StreamItem(
+                            name = video.fileName,
+                            description = buildString {
+                                append(result.sourceTitle)
+                                append(" · Match ${ranked.second}% · ")
+                                append(qualityLabel)
+                                if (video.caption.isNotBlank()) {
+                                    append(" · ")
+                                    append(video.caption)
+                                }
+                            },
+                            addonName = "Telegram",
+                            addonId = "telegram:public",
+                            behaviorHints = StreamBehaviorHints(
+                                videoSize = video.totalBytes.takeIf { it > 0L },
+                                filename = video.fileName,
+                            ),
+                        )
+                    }
+                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                            StreamCard(
+                                stream = streamItem,
+                                enabled = true,
+                                appendInstantServiceToDefaultName = false,
+                                showFileSizeBadges = true,
+                                showAddonLogo = false,
+                                badgePlacement = StreamBadgePlacement.TOP,
+                                onClick = {
                                     runCatching {
                                         selectedTitle?.let { TelegramTdlibPlatform.saveMatch(video.fileId, it) }
                                         val streamUrl = TelegramTdlibPlatform.streamVideo(video.fileId)
@@ -568,26 +587,41 @@ actual fun TelegramSearchScreen(
                                             selectedEpisode,
                                         )
                                     }.onFailure { error = it.message ?: "Could not start Telegram playback" }
-                                }) { Text("Play") }
-                                Button(
-                                    onClick = {
-                                        selectedTitle?.let { TelegramTdlibPlatform.saveMatch(video.fileId, it) }
-                                        TelegramTdlibPlatform.downloadVideo(video.fileId)
+                                },
+                                modifier = Modifier.weight(1f),
+                            )
+                            IconButton(
+                                onClick = {
+                                    selectedTitle?.let { TelegramTdlibPlatform.saveMatch(video.fileId, it) }
+                                    TelegramTdlibPlatform.downloadVideo(video.fileId)
+                                },
+                                enabled = downloadState != TelegramDownloadState.COMPLETE &&
+                                    downloadState != TelegramDownloadState.DOWNLOADING &&
+                                    downloadState != TelegramDownloadState.STARTING,
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Download,
+                                    contentDescription = when (downloadState) {
+                                        TelegramDownloadState.COMPLETE -> "Downloaded"
+                                        TelegramDownloadState.DOWNLOADING -> "Downloading"
+                                        TelegramDownloadState.STARTING -> "Preparing download"
+                                        null -> "Download",
                                     },
-                                    enabled = downloadState != TelegramDownloadState.COMPLETE &&
-                                        downloadState != TelegramDownloadState.DOWNLOADING &&
-                                        downloadState != TelegramDownloadState.STARTING,
-                                ) {
-                                    Text(
-                                        when (downloadState) {
-                                            TelegramDownloadState.COMPLETE -> "Downloaded"
-                                            TelegramDownloadState.DOWNLOADING -> "Downloading"
-                                            TelegramDownloadState.STARTING -> "Preparing"
-                                            null -> "Download"
-                                        },
-                                    )
-                                }
+                                )
                             }
+                        }
+                        if (downloadState == TelegramDownloadState.COMPLETE) {
+                            Text(
+                                if (video.importedUri != null) "Added to Your Media"
+                                else "Downloaded to Telegram storage. Choose the shared Your Media folder to import it.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (video.importedUri != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        } else if (downloadState == TelegramDownloadState.DOWNLOADING || downloadState == TelegramDownloadState.STARTING) {
+                            Text(
+                                if (downloadState == TelegramDownloadState.DOWNLOADING) "Downloading…" else "Preparing download…",
+                                style = MaterialTheme.typography.bodySmall,
+                            )
                         }
                     }
                 }
