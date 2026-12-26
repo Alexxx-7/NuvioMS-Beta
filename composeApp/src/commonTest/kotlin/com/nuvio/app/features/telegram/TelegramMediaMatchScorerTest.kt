@@ -83,6 +83,17 @@ class TelegramMediaMatchScorerTest {
     }
 
     @Test
+    fun acceptsOriginalTitleAliasWhenMatchingTelegramFilename() {
+        val target = LocalMediaFilenameHint("الاسم المترجم", 2024)
+        val score = TelegramMediaMatchScorer.scoreFile(
+            target = target,
+            fileName = "Original.Title.2024.1080p.mkv",
+            aliases = listOf("Original Title"),
+        )
+        assertTrue(score != null && score >= 66)
+    }
+
+    @Test
     fun ranksQualityWithoutChangingTitleMatch() {
         assertTrue(TelegramMediaMatchScorer.qualityScore("Movie.2160p.mkv") >
             TelegramMediaMatchScorer.qualityScore("Movie.1080p.mkv"))
