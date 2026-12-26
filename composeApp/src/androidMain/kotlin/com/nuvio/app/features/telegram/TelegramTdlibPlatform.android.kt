@@ -59,6 +59,7 @@ object TelegramTdlibPlatform {
     val matches: StateFlow<Map<Int, MetaPreview>> = mutableMatches.asStateFlow()
 
     private var indexedChatId: Long? = null
+    private var indexRequestGeneration: Int = 0
 
     fun initialize(context: Context) {
         appContext = context.applicationContext
@@ -96,7 +97,7 @@ object TelegramTdlibPlatform {
     private fun persistSelectedChats() {
         val context = appContext ?: return
         val array = JSONArray()
-        mutableSelectedChats.value.sorted().forEach(array::put)
+        mutableSelectedChats.value.sorted().forEach { array.put(it) }
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putString(SELECTED_CHATS_KEY, array.toString())
             .apply()
@@ -230,11 +231,29 @@ object TelegramTdlibPlatform {
     /** Indexes recent message metadata only; video bytes remain remote until requested. */
     fun indexChat(chatId: Long, limit: Int = 100) {
         require(limit in 1..100) { "Message limit must be between 1 and 100" }
+        val generation = ++indexRequestGeneration
         indexedChatId = chatId
         mutableVideos.value = emptyList()
         send(TdApi.GetChatHistory(chatId, 0L, 0, limit, false)) { result ->
-            if (result is TdApi.Messages && indexedChatId == chatId) {
+            if (result is TdApi.Messages && generation == indexRequestGeneration && indexedChatId == chatId) {
                 result.messages.reversed().forEach(::addVideoIfSupported)
+            }
+        }
+    }
+
+    /** Indexes the user's explicitly selected personal sources into one Telegram shelf. */
+    fun indexSelectedChats(limitPerChat: Int = 100) {
+        require(limitPerChat in 1..100) { "Message limit must be between 1 and 100" }
+        val sourceIds = mutableSelectedChats.value.toList()
+        require(sourceIds.isNotEmpty()) { "Select at least one Telegram source first" }
+        val generation = ++indexRequestGeneration
+        indexedChatId = null
+        mutableVideos.value = emptyList()
+        sourceIds.forEach { chatId ->
+            send(TdApi.GetChatHistory(chatId, 0L, 0, limitPerChat, false)) { result ->
+                if (result is TdApi.Messages && generation == indexRequestGeneration && indexedChatId == null) {
+                    result.messages.reversed().forEach(::addVideoIfSupported)
+                }
             }
         }
     }
