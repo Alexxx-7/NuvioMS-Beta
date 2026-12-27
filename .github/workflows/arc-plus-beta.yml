@@ -5,6 +5,7 @@ on:
     branches:
       - arc-plus-development
       - telegram-smart-search-library
+      - telegram-smart-search-final
   workflow_dispatch:
   workflow_run:
     workflows: ["Build Telegram TDLib Android Runtime"]
