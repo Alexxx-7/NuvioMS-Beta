@@ -143,6 +143,9 @@ class NextUpEpisodeFocusTest {
         }
 
         episode.assertIsDisplayed()
+        compose.waitUntil(timeoutMillis = 5_000) {
+            kotlin.math.abs(episode.fetchSemanticsNode().boundsInRoot.top - initialTop) <= 1f
+        }
         assertEquals(initialTop, episode.fetchSemanticsNode().boundsInRoot.top, absoluteTolerance = 1f)
     }
 
