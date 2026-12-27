@@ -191,7 +191,10 @@ class DownloadSubtitlesTest {
         }
         val forwarded = assertNotNull(request.subtitles).single()
         assertTrue(forwarded.url.startsWith("content://"))
-        assertEquals(srt, File(context.cacheDir, "subtitles/en_English.srt").readText())
+        val forwardedContents = context.contentResolver.openInputStream(android.net.Uri.parse(forwarded.url))
+            ?.bufferedReader()
+            ?.use { it.readText() }
+        assertEquals(srt, forwardedContents)
         SubtitleFileCache.clearCache()
         assertEquals(srt, File(URI(permanentTrack.url)).readText())
     }
