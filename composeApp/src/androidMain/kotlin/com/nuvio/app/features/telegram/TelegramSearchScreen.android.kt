@@ -88,7 +88,7 @@ actual fun TelegramSearchScreen(
         }
     }
 
-    LaunchedEffect(searchState.results.size) {
+    LaunchedEffect(searchState.results) {
         if (searchState.results.isNotEmpty()) {
             TelegramTdlibPlatform.importCompletedDownloadsToYourMedia()
         }
