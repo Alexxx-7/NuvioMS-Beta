@@ -14,13 +14,16 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -31,10 +34,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.home.components.HomePosterCard
+import com.nuvio.app.core.ui.NuvioInputField
+import com.nuvio.app.core.ui.NuvioTokens
+import com.nuvio.app.core.ui.Menu
+import com.nuvio.app.core.ui.MenuItem
 import com.nuvio.app.features.library.LocalMediaFilenameHint
 import com.nuvio.app.features.library.LocalMediaFolderPicker
 import com.nuvio.app.features.streams.StreamBadgePlacement
@@ -78,6 +87,7 @@ actual fun TelegramSearchScreen(
     var loadingEpisodes by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var sharedFolderPickerRequested by remember { mutableStateOf(false) }
+    var folderMenuExpanded by remember { mutableStateOf(false) }
     var attemptedTitleQueries by remember { mutableStateOf<Set<String>>(emptySet()) }
     val scope = rememberCoroutineScope()
 
@@ -180,34 +190,108 @@ actual fun TelegramSearchScreen(
         modifier = Modifier.fillMaxWidth().heightIn(max = 720.dp).padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        item {
-            Text("Telegram", style = MaterialTheme.typography.titleLarge)
-            Card(
-                Modifier.fillMaxWidth().clickable { searchExpanded = !searchExpanded },
+        item(key = "telegram-toolbar") {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Row(
-                    Modifier.padding(14.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     Text(
-                        if (searchExpanded) "Hide Telegram Search" else "Search movies and series on Telegram",
+                        if (searchExpanded) "Search" else "Your Telegram sources",
                         style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        androidx.compose.foundation.layout.Box {
+                            IconButton(onClick = { folderMenuExpanded = true }) {
+                                Icon(
+                                    imageVector = Icons.Rounded.MoreVert,
+                                    contentDescription = "Telegram options",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            Menu(
+                                expanded = folderMenuExpanded,
+                                onDismissRequest = { folderMenuExpanded = false },
+                            ) {
+                                Text(
+                                    "TELEGRAM",
+                                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                MenuItem(
+                                    text = "Choose shared Your Media folder",
+                                    onClick = {
+                                        folderMenuExpanded = false
+                                        sharedFolderPickerRequested = true
+                                    },
+                                )
+                            }
+                        }
+                        IconButton(onClick = {
+                            searchExpanded = !searchExpanded
+                            if (!searchExpanded) {
+                                query = ""
+                                titleResults = emptyList()
+                                selectedTitle = null
+                                TelegramTdlibPlatform.clearPublicSearch()
+                            }
+                        }) {
+                            Icon(
+                                imageVector = if (searchExpanded) Icons.Rounded.Close else Icons.Rounded.Search,
+                                contentDescription = if (searchExpanded) "Close Telegram search" else "Search Telegram",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+                LocalMediaFolderPicker(
+                    pickerRequested = sharedFolderPickerRequested,
+                    onPickerRequestHandled = { sharedFolderPickerRequested = false },
+                    onScanResult = { TelegramTdlibPlatform.importCompletedDownloadsToYourMedia() },
+                    onError = { error = it },
+                )
+                if (searchExpanded) {
+                    NuvioInputField(
+                        value = query,
+                        onValueChange = { query = it },
+                        placeholder = "Search movies, series, original or translated title",
+                        textStyle = MaterialTheme.typography.bodyLarge,
+                        shape = RoundedCornerShape(NuvioTokens.Radius.xl),
+                        modifier = Modifier.fillMaxWidth(),
+                        trailingContent = if (query.isNotBlank()) {
+                            {
+                                IconButton(
+                                    onClick = {
+                                        query = ""
+                                        titleResults = emptyList()
+                                        selectedTitle = null
+                                        TelegramTdlibPlatform.clearPublicSearch()
+                                    },
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Close,
+                                        contentDescription = "Clear search",
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+                        } else {
+                            null
+                        },
+                    )
+                    Text(
+                        "Search titles through TMDB, then match public Telegram posts.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
-            Button(onClick = { sharedFolderPickerRequested = true }) {
-                Text("Choose shared Your Media download folder")
-            }
-            Text(
-                "Completed Telegram downloads are copied into the same folder used by Your Media.",
-                style = MaterialTheme.typography.bodySmall,
-            )
-            LocalMediaFolderPicker(
-                pickerRequested = sharedFolderPickerRequested,
-                onPickerRequestHandled = { sharedFolderPickerRequested = false },
-                onScanResult = { TelegramTdlibPlatform.importCompletedDownloadsToYourMedia() },
-                onError = { error = it },
-            )
         }
 
         if (auth.status != TelegramAuthStatus.AUTHORIZED && !searchExpanded) {
@@ -303,14 +387,6 @@ actual fun TelegramSearchScreen(
                         }
                     }
                 }
-                OutlinedTextField(
-                    value = query,
-                    onValueChange = { query = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    label = { Text("Search movies and series") },
-                    placeholder = { Text("Title, original title or translated title") },
-                )
                 Button(
                     onClick = {
                         val text = query.trim()
