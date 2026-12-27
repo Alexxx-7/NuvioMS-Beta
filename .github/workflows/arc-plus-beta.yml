@@ -179,7 +179,7 @@ jobs:
       - name: Run Android host tests
         id: host-tests
         continue-on-error: true
-        run: ./gradlew :composeApp:testAndroidHostTest -Pnuvio.android.distribution=full -Pnuvio.ios.distribution=appstore -Pkotlin.compiler.execution.strategy=in-process -Dorg.gradle.jvmargs="-Xmx5g -Dfile.encoding=UTF-8 -XX:MaxMetaspaceSize=1g" --max-workers=2 --stacktrace
+        run: ./gradlew :composeApp:testAndroidHostTest --no-configuration-cache -Pnuvio.android.distribution=full -Pnuvio.ios.distribution=appstore -Pkotlin.compiler.execution.strategy=in-process -Dorg.gradle.jvmargs="-Xmx5g -Dfile.encoding=UTF-8 -XX:MaxMetaspaceSize=1g" --max-workers=2 --stacktrace
 
       - name: Build Android beta APK
         # Run Kotlin compilation in the Gradle JVM to avoid a second compiler
