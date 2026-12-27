@@ -526,8 +526,19 @@ fun LibraryScreen(
             } else if (sourceMode == LibraryViewMode.TelegramSearch) {
                 item {
                     TelegramSearchScreen(
-                        onPlayVideo = { sourceUrl, title, _, metaType, _, sourceFilename, season, episode ->
+                        onPlayVideo = { sourceUrl, title, metaId, metaType, _, sourceFilename, season, episode ->
                             val parsedHint = LocalMediaFilenameParser.parse(sourceFilename)
+                            val isSeries = metaType.equals("series", true)
+                            val playbackHint = if (isSeries) {
+                                LocalMediaFilenameHint(
+                                    title = title,
+                                    year = parsedHint?.year,
+                                    season = parsedHint?.season ?: season,
+                                    episode = parsedHint?.episode ?: episode,
+                                )
+                            } else {
+                                parsedHint ?: LocalMediaFilenameHint(title = title)
+                            }
                             onLocalMediaPlay?.invoke(
                                 LocalMediaEntry(
                                     uri = sourceUrl,
@@ -535,11 +546,10 @@ fun LibraryScreen(
                                     sizeBytes = null,
                                     modifiedAtMillis = null,
                                     mimeType = "video/*",
-                                    hint = parsedHint ?: LocalMediaFilenameHint(
-                                        title = title,
-                                        season = season,
-                                        episode = episode,
-                                    ).takeIf { metaType.equals("series", true) },
+                                    hint = playbackHint,
+                                    metaId = metaId.takeIf(String::isNotBlank),
+                                    metaType = metaType.takeIf(String::isNotBlank),
+                                    metaTitle = title,
                                 ),
                             )
                         },
