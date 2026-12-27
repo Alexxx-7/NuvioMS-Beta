@@ -81,6 +81,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
+import kotlinx.coroutines.flow.first
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import co.touchlab.kermit.Logger
 import coil3.compose.AsyncImage
@@ -2137,18 +2138,24 @@ private fun rememberEpisodeFocusScroll(
     }
 
     LaunchedEffect(listState, episodeFocus, itemIndex, headerInset, keepInView) {
-        if (itemIndex == null || !keepInView) return@LaunchedEffect
+        val targetIndex = itemIndex ?: return@LaunchedEffect
+        if (!keepInView) return@LaunchedEffect
         fun focusedOffset(): Int? =
-            listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == itemIndex }?.offset
+            listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == targetIndex }?.offset
 
-        listState.scrollToItem(itemIndex, scrollOffset = -headerInset)
+        // Wait until the updated LazyColumn item provider has measured the target. Scrolling
+        // before this point can clamp to the old last item when metadata inserts a section above it.
+        snapshotFlow { listState.layoutInfo.totalItemsCount }.first { count -> count > targetIndex }
+        if (!keepInView) return@LaunchedEffect
+        listState.scrollToItem(targetIndex, scrollOffset = -headerInset)
         didFocus = true
-        var positionedOffset = focusedOffset()
+        var positionedOffset = snapshotFlow { focusedOffset() }.first { it != null }
+            ?: return@LaunchedEffect
         // Section insertions and remeasurement can move the target before the user starts browsing.
         snapshotFlow { focusedOffset() }.collect { offset ->
-            if (keepInView && offset != positionedOffset) {
-                listState.scrollToItem(itemIndex, scrollOffset = -headerInset)
-                positionedOffset = focusedOffset()
+            if (keepInView && offset != null && offset != positionedOffset) {
+                listState.scrollToItem(targetIndex, scrollOffset = -headerInset)
+                positionedOffset = focusedOffset() ?: positionedOffset
             }
         }
     }

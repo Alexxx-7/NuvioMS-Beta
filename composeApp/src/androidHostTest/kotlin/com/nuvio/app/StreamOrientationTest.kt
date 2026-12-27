@@ -38,6 +38,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
 
 @RunWith(RobolectricTestRunner::class)
 @Config(
@@ -155,6 +156,14 @@ class StreamOrientationTest {
             runBlocking {
                 AddonRepository.initialize()
                 withTimeout(5_000) { AddonRepository.awaitManifestsLoaded() }
+                val manifest = assertNotNull(
+                    AddonRepository.uiState.value.addons.singleOrNull()?.manifest,
+                    "The test addon manifest did not load before opening streams",
+                )
+                assertTrue(
+                    manifest.resources.any { resource -> resource.name == "stream" && "series" in resource.types },
+                    "The loaded addon manifest does not advertise series streams: ${manifest.resources}",
+                )
                 assertNotNull(MetaDetailsRepository.fetch("series", "orientation-series"))
             }
             openStreamList(launch)
@@ -170,9 +179,19 @@ class StreamOrientationTest {
                         )
                     }
                 }
-                compose.waitUntil(timeoutMillis = 10_000) {
+                try {
+                    compose.waitUntil(timeoutMillis = 10_000) {
+                        val state = StreamsRepository.uiState.value
+                        state.groups.flatMap { it.streams }.isNotEmpty() && !state.isAnyLoading
+                    }
+                } catch (failure: Exception) {
                     val state = StreamsRepository.uiState.value
-                    state.groups.flatMap { it.streams }.isNotEmpty() && !state.isAnyLoading
+                    throw AssertionError(
+                        "Stream search did not settle (attempt=$attempt, requests=${server.requestCount}, " +
+                            "groups=${state.groups.map { group -> "${group.addonName}:${group.streams.size}:loading=${group.isLoading}:error=${group.error}" }}, " +
+                            "isAnyLoading=${state.isAnyLoading}, emptyState=${state.emptyStateReason})",
+                        failure,
+                    )
                 }
                 compose.waitForIdle()
             }
