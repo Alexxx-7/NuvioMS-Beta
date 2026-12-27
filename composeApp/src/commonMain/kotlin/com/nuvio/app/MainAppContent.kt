@@ -896,9 +896,17 @@ internal fun MainAppContent(
 
         fun openLocalMediaEntry(entry: LocalMediaEntry) {
             val hint = entry.hint
-            val title = hint?.title?.takeIf { it.isNotBlank() } ?: entry.displayName
-            val isEpisode = hint?.isEpisode == true
-            val parentId = if (isEpisode) "local-series:${hint!!.title.lowercase()}" else "local-video:${entry.uri}"
+            val title = entry.metaTitle?.takeIf { it.isNotBlank() }
+                ?: hint?.title?.takeIf { it.isNotBlank() }
+                ?: entry.displayName
+            val isEpisode = entry.metaType.equals("series", ignoreCase = true) || hint?.isEpisode == true
+            val matchedMetaId = entry.metaId?.takeIf { it.isNotBlank() }
+            val matchedMetaType = entry.metaType?.takeIf {
+                it.equals("movie", ignoreCase = true) || it.equals("series", ignoreCase = true)
+            }
+            val parentId = matchedMetaId
+                ?: if (isEpisode) "local-series:${hint?.title?.lowercase().orEmpty()}" else "local-video:${entry.uri}"
+            val parentType = matchedMetaType ?: if (isEpisode) "series" else "movie"
             val playerLaunch = PlayerLaunch(
                 profileId = activePlaybackProfileId,
                 title = title,
@@ -913,10 +921,10 @@ internal fun MainAppContent(
                 streamSubtitle = entry.displayName.takeIf { it != title },
                 providerName = "Local Media",
                 providerAddonId = "local-media",
-                contentType = if (isEpisode) "series" else "movie",
+                contentType = parentType,
                 videoId = entry.uri,
                 parentMetaId = parentId,
-                parentMetaType = if (isEpisode) "series" else "movie",
+                parentMetaType = parentType,
                 sourceFilename = entry.displayName,
             )
             // Local files must stay inside Nuvio's own player. The global external-player
