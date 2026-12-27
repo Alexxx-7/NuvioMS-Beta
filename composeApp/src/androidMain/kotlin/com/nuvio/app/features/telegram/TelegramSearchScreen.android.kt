@@ -625,11 +625,11 @@ actual fun TelegramSearchScreen(
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.Download,
-                                    contentDescription = when (downloadState) {
-                                        TelegramDownloadState.COMPLETE -> "Downloaded"
-                                        TelegramDownloadState.DOWNLOADING -> "Downloading"
-                                        TelegramDownloadState.STARTING -> "Preparing download"
-                                        null -> "Download",
+                                    contentDescription = when {
+                                        downloadState == TelegramDownloadState.COMPLETE -> "Downloaded"
+                                        downloadState == TelegramDownloadState.DOWNLOADING -> "Downloading"
+                                        downloadState == TelegramDownloadState.STARTING -> "Preparing download"
+                                        else -> "Download"
                                     },
                                 )
                             }
