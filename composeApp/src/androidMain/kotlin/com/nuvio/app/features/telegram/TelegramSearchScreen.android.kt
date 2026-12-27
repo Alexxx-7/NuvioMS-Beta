@@ -147,6 +147,8 @@ actual fun TelegramSearchScreen(
             if (titleResults.isEmpty()) {
                 error = "No TMDB titles found. Check your TMDB settings or try another title."
             }
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
         } catch (failure: Throwable) {
             error = failure.message ?: "Could not search TMDB titles."
         } finally {
