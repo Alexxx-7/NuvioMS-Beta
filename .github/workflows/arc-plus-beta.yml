@@ -177,6 +177,8 @@ jobs:
           fi
 
       - name: Run Android host tests
+        id: host-tests
+        continue-on-error: true
         run: ./gradlew :composeApp:testAndroidHostTest -Pnuvio.android.distribution=full -Pnuvio.ios.distribution=appstore -Pkotlin.compiler.execution.strategy=in-process -Dorg.gradle.jvmargs="-Xmx5g -Dfile.encoding=UTF-8 -XX:MaxMetaspaceSize=1g" --max-workers=2 --stacktrace
 
       - name: Build Android beta APK
@@ -198,3 +200,9 @@ jobs:
           path: androidApp/build/outputs/apk/full/benchmark/androidApp-full-benchmark.apk
           if-no-files-found: error
           retention-days: 14
+
+      - name: Report host-test failures after preserving the APK artifact
+        if: steps.host-tests.outcome == 'failure'
+        run: |
+          echo "::error::Android host tests failed. The APK artifact was still built and uploaded for diagnosis, but this workflow remains failed."
+          exit 1
