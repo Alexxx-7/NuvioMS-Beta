@@ -26,9 +26,9 @@ internal fun mergeStreamAndAddonSubtitles(
     streamSubtitles: List<StreamSubtitle>,
     cachedAddonSubtitles: List<AddonSubtitle> = emptyList(),
 ): List<AddonSubtitle> {
-    // Local sidecars are often the already-downloaded/offline copy of an online subtitle.
-    // Excluding file:// and content:// here made saved translations disappear from the picker.
-    if (streamSubtitles.isEmpty()) return addonSubtitles
+    // Keep cached addon subtitles in the picker even when the current stream has no
+    // sidecar subtitles. Local sidecars and cached OpenSubtitles files must survive
+    // playback restarts and remain available offline.
     return (streamSubtitles.map { it.toAddonSubtitle() } + cachedAddonSubtitles + addonSubtitles)
         .distinctBy { "${it.id}|${it.url}" }
 }
