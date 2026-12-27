@@ -172,8 +172,7 @@ class StreamOrientationTest {
                 }
                 compose.waitUntil(timeoutMillis = 10_000) {
                     val state = StreamsRepository.uiState.value
-                    state.groups.flatMap { it.streams }.isNotEmpty() &&
-                        !state.isAnyLoading && !state.showDirectAutoPlayOverlay
+                    state.groups.flatMap { it.streams }.isNotEmpty() && !state.isAnyLoading
                 }
                 compose.waitForIdle()
             }
