@@ -52,6 +52,7 @@ import com.nuvio.app.features.streams.StreamCard
 import com.nuvio.app.features.streams.StreamItem
 import com.nuvio.app.features.tmdb.TmdbMetadataService
 import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @Composable
@@ -101,6 +102,55 @@ actual fun TelegramSearchScreen(
     LaunchedEffect(searchState.results) {
         if (searchState.results.isNotEmpty()) {
             TelegramTdlibPlatform.importCompletedDownloadsToYourMedia()
+        }
+    }
+
+    // Match Nuvio Search: discover TMDB titles automatically as the query settles.
+    LaunchedEffect(query, searchExpanded) {
+        if (!searchExpanded) return@LaunchedEffect
+        val text = query.trim()
+        if (text.isBlank()) {
+            loadingTitles = false
+            titleResults = emptyList()
+            selectedTitle = null
+            seasons = emptyList()
+            episodes = emptyList()
+            selectedSeason = null
+            selectedEpisode = null
+            attemptedTitleQueries = emptySet()
+            error = null
+            TelegramTdlibPlatform.clearPublicSearch()
+            return@LaunchedEffect
+        }
+
+        delay(350)
+        loadingTitles = true
+        error = null
+        titleResults = emptyList()
+        selectedTitle = null
+        attemptedTitleQueries = emptySet()
+        seasons = emptyList()
+        episodes = emptyList()
+        selectedSeason = null
+        selectedEpisode = null
+        TelegramTdlibPlatform.clearPublicSearch()
+        try {
+            val movieRequest = async {
+                TmdbMetadataService.searchLocalMedia(text, null, false)
+            }
+            val seriesRequest = async {
+                TmdbMetadataService.searchLocalMedia(text, null, true)
+            }
+            titleResults = (movieRequest.await() + seriesRequest.await())
+                .distinctBy { it.type + ":" + it.id }
+                .sortedByDescending { it.popularity ?: 0.0 }
+            if (titleResults.isEmpty()) {
+                error = "No TMDB titles found. Check your TMDB settings or try another title."
+            }
+        } catch (failure: Throwable) {
+            error = failure.message ?: "Could not search TMDB titles."
+        } finally {
+            loadingTitles = false
         }
     }
 
@@ -192,7 +242,7 @@ actual fun TelegramSearchScreen(
     ) {
         item(key = "telegram-toolbar") {
             Column(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Row(
@@ -201,7 +251,7 @@ actual fun TelegramSearchScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     Text(
-                        if (searchExpanded) "Search" else "Your Telegram sources",
+                        if (searchExpanded) "Search" else "Telegram",
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
@@ -260,7 +310,7 @@ actual fun TelegramSearchScreen(
                     NuvioInputField(
                         value = query,
                         onValueChange = { query = it },
-                        placeholder = "Search movies, series, original or translated title",
+                        placeholder = "Search movies and series",
                         textStyle = MaterialTheme.typography.bodyLarge,
                         shape = RoundedCornerShape(NuvioTokens.Radius.xl),
                         modifier = Modifier.fillMaxWidth(),
@@ -386,39 +436,6 @@ actual fun TelegramSearchScreen(
                             )
                         }
                     }
-                }
-                Button(
-                    onClick = {
-                        val text = query.trim()
-                        if (text.isBlank()) return@Button
-                        loadingTitles = true
-                        error = null
-                        selectedTitle = null
-                        attemptedTitleQueries = emptySet()
-                        seasons = emptyList()
-                        episodes = emptyList()
-                        selectedSeason = null
-                        selectedEpisode = null
-                        TelegramTdlibPlatform.clearPublicSearch()
-                        scope.launch {
-                            val movieRequest = async {
-                                TmdbMetadataService.searchLocalMedia(text, null, false)
-                            }
-                            val seriesRequest = async {
-                                TmdbMetadataService.searchLocalMedia(text, null, true)
-                            }
-                            titleResults = (movieRequest.await() + seriesRequest.await())
-                                .distinctBy { it.type + ":" + it.id }
-                                .sortedByDescending { it.popularity ?: 0.0 }
-                            loadingTitles = false
-                            if (titleResults.isEmpty()) {
-                                error = "No TMDB titles found. Check your TMDB settings or try another title."
-                            }
-                        }
-                    },
-                    enabled = query.isNotBlank() && !loadingTitles,
-                ) {
-                    Text(if (loadingTitles) "Searching TMDB…" else "Search titles")
                 }
             }
 
