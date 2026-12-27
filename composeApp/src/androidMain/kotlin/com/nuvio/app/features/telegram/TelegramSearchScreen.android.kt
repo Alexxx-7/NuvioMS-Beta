@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -81,7 +82,10 @@ actual fun TelegramSearchScreen(
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(auth.status) {
-        if (auth.status == TelegramAuthStatus.AUTHORIZED) TelegramTdlibPlatform.loadChats()
+        if (auth.status == TelegramAuthStatus.AUTHORIZED) {
+            TelegramTdlibPlatform.loadChats()
+            TelegramTdlibPlatform.importCompletedDownloadsToYourMedia()
+        }
     }
 
     LaunchedEffect(selectedTitle?.id) {
@@ -167,7 +171,7 @@ actual fun TelegramSearchScreen(
     }
 
     LazyColumn(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+        modifier = Modifier.fillMaxWidth().heightIn(max = 720.dp).padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {
@@ -195,7 +199,7 @@ actual fun TelegramSearchScreen(
             LocalMediaFolderPicker(
                 pickerRequested = sharedFolderPickerRequested,
                 onPickerRequestHandled = { sharedFolderPickerRequested = false },
-                onScanResult = { },
+                onScanResult = { TelegramTdlibPlatform.importCompletedDownloadsToYourMedia() },
                 onError = { error = it },
             )
         }
