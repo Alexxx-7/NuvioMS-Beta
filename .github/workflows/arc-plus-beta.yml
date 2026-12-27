@@ -175,6 +175,9 @@ jobs:
             exit 1
           fi
 
+      - name: Run Android host tests
+        run: ./gradlew :composeApp:testAndroidHostTest -Pnuvio.android.distribution=full -Pnuvio.ios.distribution=appstore -Pkotlin.compiler.execution.strategy=in-process -Dorg.gradle.jvmargs="-Xmx5g -Dfile.encoding=UTF-8 -XX:MaxMetaspaceSize=1g" --max-workers=2 --stacktrace
+
       - name: Build Android beta APK
         # Run Kotlin compilation in the Gradle JVM to avoid a second compiler
         # daemon exhausting the hosted runner's memory. Reserve a single
