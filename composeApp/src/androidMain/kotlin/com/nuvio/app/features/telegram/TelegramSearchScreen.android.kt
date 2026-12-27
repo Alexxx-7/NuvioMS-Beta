@@ -88,6 +88,12 @@ actual fun TelegramSearchScreen(
         }
     }
 
+    LaunchedEffect(searchState.results.size) {
+        if (searchState.results.isNotEmpty()) {
+            TelegramTdlibPlatform.importCompletedDownloadsToYourMedia()
+        }
+    }
+
     LaunchedEffect(selectedTitle?.id) {
         val title = selectedTitle ?: return@LaunchedEffect
         val aliases = runCatching {
