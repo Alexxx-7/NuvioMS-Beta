@@ -312,7 +312,7 @@ actual fun TelegramSearchScreen(
                     NuvioInputField(
                         value = query,
                         onValueChange = { query = it },
-                        placeholder = "Search movies and series",
+                        placeholder = "Search movies, series or episodes",
                         textStyle = MaterialTheme.typography.bodyLarge,
                         shape = RoundedCornerShape(NuvioTokens.Radius.xl),
                         modifier = Modifier.fillMaxWidth(),
