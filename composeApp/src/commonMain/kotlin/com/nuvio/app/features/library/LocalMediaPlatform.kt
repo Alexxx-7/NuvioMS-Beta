@@ -11,6 +11,9 @@ data class LocalMediaEntry(
     val mimeType: String?,
     val hint: LocalMediaFilenameHint?,
     val downloadId: String? = null,
+    val metaId: String? = null,
+    val metaType: String? = null,
+    val metaTitle: String? = null,
 )
 
 data class LocalMediaScanResult(
