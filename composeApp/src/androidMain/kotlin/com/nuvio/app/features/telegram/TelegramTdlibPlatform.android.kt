@@ -497,7 +497,7 @@ object TelegramTdlibPlatform {
             val fileId = video.fileId
             val localPath = video.localPath?.takeIf(String::isNotBlank) ?: return@forEach
             if (mutableDownloads.value[fileId] != TelegramDownloadState.COMPLETE) return@forEach
-            if (fileId in importedTelegramFiles || !importingTelegramFiles.add(fileId)) return@forEach
+            if (!importingTelegramFiles.add(fileId)) return@forEach
             telegramImportScope.launch {
                 val importedUri = runCatching {
                     LocalMediaPlatform.copyCompletedDownloadToYourMedia(
@@ -531,17 +531,18 @@ object TelegramTdlibPlatform {
         )
         if (updatedVideo != null) publishVideoUpdate(updatedVideo)
 
+        val completedPath = updatedVideo?.localPath?.takeIf(String::isNotBlank)
         if (
             status == TelegramDownloadState.COMPLETE &&
             updatedVideo != null &&
-            localPath.isNotBlank() &&
+            completedPath != null &&
             file.id !in importedTelegramFiles &&
             importingTelegramFiles.add(file.id)
         ) {
             telegramImportScope.launch {
                 val importedUri = runCatching {
                     LocalMediaPlatform.copyCompletedDownloadToYourMedia(
-                        File(localPath),
+                        File(completedPath),
                         preferredImportFileName(updatedVideo),
                     )
                 }.getOrNull()
@@ -556,8 +557,7 @@ object TelegramTdlibPlatform {
     }
 
     /** Snapshot used by the loopback HTTP bridge; null means the item is no longer indexed. */
-    fun streamSnapshot(fileId: Int): TelegramVideoEntry? =
-        mutableVideos.value.firstOrNull { it.fileId == fileId }
+    fun streamSnapshot(fileId: Int): TelegramVideoEntry? = findVideoEntry(fileId)
 
     @Synchronized
     fun logOut() {
