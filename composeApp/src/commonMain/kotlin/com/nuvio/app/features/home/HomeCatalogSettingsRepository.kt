@@ -153,15 +153,10 @@ object HomeCatalogSettingsRepository {
         catalogDefinitions: List<HomeCatalogDefinition>? = null,
     ) {
         ensureLoaded()
-        val collections = CollectionRepository.collections.value
-        val syncInput = CatalogSyncInput(addons, collections, Locale.current.toLanguageTag(), ServerRepository.uiState.value.revision)
+        val syncInput = CatalogSyncInput(addons, Locale.current.toLanguageTag(), ServerRepository.uiState.value.revision)
         if (lastCatalogSync == syncInput) return
         definitions = catalogDefinitions ?: buildHomeCatalogDefinitions(addons)
-        collectionDefinitions = buildCollectionDefinitions(collections)
         lastCatalogSync = syncInput
-        lastCollectionSync = lastCollectionSync?.takeIf {
-            it.first == collections && it.second == syncInput.locale
-        }
         if (definitions.isEmpty() && collectionDefinitions.isEmpty()) {
             publish()
             return
@@ -177,9 +172,6 @@ object HomeCatalogSettingsRepository {
         val syncInput = collections to Locale.current.toLanguageTag()
         if (lastCollectionSync == syncInput) return
         collectionDefinitions = buildCollectionDefinitions(collections)
-        lastCatalogSync = lastCatalogSync?.takeIf {
-            it.collections == collections && it.locale == syncInput.second
-        }
         lastCollectionSync = syncInput
         normalizePreferences()
         enforcePinnedCollectionsAtTop()
@@ -736,7 +728,6 @@ internal fun buildCollectionDefinitions(collections: List<Collection>): List<Col
 
 private data class CatalogSyncInput(
     val addons: List<ManagedAddon>,
-    val collections: List<Collection>,
     val locale: String,
     val serverRevision: Int,
 )
