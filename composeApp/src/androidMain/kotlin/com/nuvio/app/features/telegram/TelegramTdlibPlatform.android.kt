@@ -75,6 +75,7 @@ object TelegramTdlibPlatform {
     private val telegramImportScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val importingTelegramFiles = ConcurrentHashMap.newKeySet<Int>()
     private val importedTelegramFiles = ConcurrentHashMap.newKeySet<Int>()
+    private val downloadVideoEntries = ConcurrentHashMap<Int, TelegramVideoEntry>()
 
     fun initialize(context: Context) {
         appContext = context.applicationContext
@@ -308,7 +309,6 @@ object TelegramTdlibPlatform {
                 is TdApi.FoundPublicPosts -> {
                     val entries = result.messages.mapNotNull { message ->
                         val video = videoEntry(message) ?: return@mapNotNull null
-                        addVideoIfSupported(message)
                         TelegramPublicSearchResult(
                             video = video,
                             sourceTitle = mutableChats.value.firstOrNull { it.id == video.chatId }?.title
@@ -360,6 +360,7 @@ object TelegramTdlibPlatform {
     /** Starts an explicit user-requested download; it never deletes the source Telegram message. */
     fun downloadVideo(fileId: Int) {
         require(fileId > 0) { "Invalid Telegram file" }
+        findVideoEntry(fileId)?.let { downloadVideoEntries[fileId] = it }
         mutableDownloads.value = mutableDownloads.value + (fileId to TelegramDownloadState.STARTING)
         send(TdApi.DownloadFile(fileId, 32, 0L, 0L, false)) { result ->
             if (result is TdApi.File) updateDownload(result)
@@ -467,6 +468,52 @@ object TelegramTdlibPlatform {
         } + entry).sortedByDescending { it.messageId }
     }
 
+    private fun findVideoEntry(fileId: Int): TelegramVideoEntry? =
+        mutableVideos.value.firstOrNull { it.fileId == fileId }
+            ?: mutablePublicSearch.value.results.firstOrNull { it.video.fileId == fileId }?.video
+            ?: downloadVideoEntries[fileId]
+
+    private fun publishVideoUpdate(video: TelegramVideoEntry) {
+        downloadVideoEntries[video.fileId] = video
+        mutableVideos.value = mutableVideos.value.map {
+            if (it.fileId == video.fileId) video else it
+        }
+        mutablePublicSearch.value = mutablePublicSearch.value.copy(
+            results = mutablePublicSearch.value.results.map { item ->
+                if (item.video.fileId == video.fileId) item.copy(video = video) else item
+            },
+        )
+    }
+
+    /** Re-attempts imports after the user chooses or changes the shared Your Media folder. */
+    fun importCompletedDownloadsToYourMedia() {
+        val candidates = buildList {
+            addAll(mutableVideos.value)
+            addAll(mutablePublicSearch.value.results.map { it.video })
+            addAll(downloadVideoEntries.values)
+        }.distinctBy { it.fileId }
+
+        candidates.forEach { video ->
+            val fileId = video.fileId
+            val localPath = video.localPath?.takeIf(String::isNotBlank) ?: return@forEach
+            if (mutableDownloads.value[fileId] != TelegramDownloadState.COMPLETE) return@forEach
+            if (fileId in importedTelegramFiles || !importingTelegramFiles.add(fileId)) return@forEach
+            telegramImportScope.launch {
+                val importedUri = runCatching {
+                    LocalMediaPlatform.copyCompletedDownloadToYourMedia(
+                        File(localPath),
+                        preferredImportFileName(video),
+                    )
+                }.getOrNull()
+                if (!importedUri.isNullOrBlank()) {
+                    importedTelegramFiles.add(fileId)
+                    publishVideoUpdate(video.copy(importedUri = importedUri))
+                }
+                importingTelegramFiles.remove(fileId)
+            }
+        }
+    }
+
     private fun updateDownload(file: TdApi.File) {
         val localPath = file.local?.path.orEmpty()
         val status = when {
@@ -475,38 +522,32 @@ object TelegramTdlibPlatform {
             else -> TelegramDownloadState.STARTING
         }
         mutableDownloads.value = mutableDownloads.value + (file.id to status)
-        val video = mutableVideos.value.firstOrNull { it.fileId == file.id }
-        mutableVideos.value = mutableVideos.value.map {
-            if (it.fileId == file.id) it.copy(
-                localPath = localPath.takeIf(String::isNotBlank),
-                downloadedBytes = file.local?.downloadedSize ?: 0L,
-                downloadedPrefixBytes = file.local?.downloadedPrefixSize ?: 0L,
-                totalBytes = file.size,
-            ) else it
-        }
+        val video = findVideoEntry(file.id)
+        val updatedVideo = video?.copy(
+            localPath = localPath.takeIf(String::isNotBlank) ?: video.localPath,
+            downloadedBytes = file.local?.downloadedSize ?: 0L,
+            downloadedPrefixBytes = file.local?.downloadedPrefixSize ?: 0L,
+            totalBytes = file.size,
+        )
+        if (updatedVideo != null) publishVideoUpdate(updatedVideo)
+
         if (
             status == TelegramDownloadState.COMPLETE &&
-            video != null &&
+            updatedVideo != null &&
             localPath.isNotBlank() &&
             file.id !in importedTelegramFiles &&
             importingTelegramFiles.add(file.id)
         ) {
             telegramImportScope.launch {
                 val importedUri = runCatching {
-                    LocalMediaPlatform.copyCompletedDownloadToYourMedia(File(localPath), preferredImportFileName(video))
+                    LocalMediaPlatform.copyCompletedDownloadToYourMedia(
+                        File(localPath),
+                        preferredImportFileName(updatedVideo),
+                    )
                 }.getOrNull()
                 if (!importedUri.isNullOrBlank()) {
                     importedTelegramFiles.add(file.id)
-                    mutableVideos.value = mutableVideos.value.map {
-                        if (it.fileId == file.id) it.copy(importedUri = importedUri) else it
-                    }
-                    mutablePublicSearch.value = mutablePublicSearch.value.copy(
-                        results = mutablePublicSearch.value.results.map { item ->
-                            if (item.video.fileId == file.id) {
-                                item.copy(video = item.video.copy(importedUri = importedUri))
-                            } else item
-                        },
-                    )
+                    publishVideoUpdate(updatedVideo.copy(importedUri = importedUri))
                 }
                 importingTelegramFiles.remove(file.id)
             }
