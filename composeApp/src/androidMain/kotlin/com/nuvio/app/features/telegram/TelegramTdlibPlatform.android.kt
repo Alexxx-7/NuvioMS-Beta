@@ -495,16 +495,8 @@ object TelegramTdlibPlatform {
 
         candidates.forEach { video ->
             val fileId = video.fileId
-            if (
-                mutableDownloads.value[fileId] != TelegramDownloadState.COMPLETE ||
-                video.localPath.isNullOrBlank()
-            ) {
-                send(TdApi.GetFile(fileId)) { result ->
-                    if (result is TdApi.File) updateDownload(result)
-                }
-                return@forEach
-            }
             val localPath = video.localPath?.takeIf(String::isNotBlank) ?: return@forEach
+            if (mutableDownloads.value[fileId] != TelegramDownloadState.COMPLETE) return@forEach
             if (!importingTelegramFiles.add(fileId)) return@forEach
             telegramImportScope.launch {
                 val importedUri = runCatching {
