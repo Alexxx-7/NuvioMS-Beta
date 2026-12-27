@@ -2147,12 +2147,8 @@ private fun rememberEpisodeFocusScroll(
         // Section insertions and remeasurement can move the target before the user starts browsing.
         snapshotFlow { focusedOffset() }.collect { offset ->
             if (keepInView && offset != positionedOffset) {
-                if (listState.isScrollInProgress) {
-                    keepInView = false
-                } else {
-                    listState.scrollToItem(itemIndex, scrollOffset = -headerInset)
-                    positionedOffset = focusedOffset()
-                }
+                listState.scrollToItem(itemIndex, scrollOffset = -headerInset)
+                positionedOffset = focusedOffset()
             }
         }
     }
