@@ -51,15 +51,18 @@ fun MetaPreview.withCustomPosterUrl(pattern: String): MetaPreview {
  * Use this when the pattern changes and cached items already carry a previous overlay.
  */
 fun MetaPreview.reapplyCustomPosterUrl(pattern: String): MetaPreview {
-    val restored = if (rawPosterUrl != null || rawLandscapePosterUrl != null) {
-        copy(
-            poster = rawPosterUrl ?: poster,
-            landscapePoster = rawLandscapePosterUrl ?: landscapePoster,
+    val restored = when {
+        rawPosterUrl != null -> copy(
+            poster = rawPosterUrl,
+            landscapePoster = rawLandscapePosterUrl,
             rawPosterUrl = null,
             rawLandscapePosterUrl = null,
         )
-    } else {
-        this
+        rawLandscapePosterUrl != null -> copy(
+            landscapePoster = rawLandscapePosterUrl,
+            rawLandscapePosterUrl = null,
+        )
+        else -> this
     }
     if (pattern.isBlank()) return restored
     return restored.withCustomPosterUrl(pattern)
