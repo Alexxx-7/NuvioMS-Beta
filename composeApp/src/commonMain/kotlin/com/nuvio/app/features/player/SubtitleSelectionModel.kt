@@ -93,7 +93,15 @@ internal fun buildSubtitleLanguageItems(
     }
     val sortedEntries = visibleEntries.sortedWith(
         compareBy<Map.Entry<String, Int>>(
-            { entry -> preferredOrder.indexOf(entry.key).takeIf { it >= 0 } ?: Int.MAX_VALUE },
+            { entry ->
+                val preferredIndex = preferredOrder.indexOf(entry.key)
+                when {
+                    preferredIndex == 0 -> 0
+                    entry.key == "ar" && showOnlyPreferredLanguages && preferredOrder.isNotEmpty() -> 1
+                    preferredIndex > 0 -> preferredIndex + 1
+                    else -> Int.MAX_VALUE
+                }
+            },
             { entry -> if (entry.key == SubtitleUnknownLanguageKey) "\uFFFF" else entry.key },
         ),
     )
