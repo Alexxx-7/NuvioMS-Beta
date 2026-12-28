@@ -179,9 +179,12 @@ object HomeCatalogSettingsRepository {
         if (lastCollectionSync == syncInput) return
         val previousPreferences = preferences
         collectionDefinitions = buildCollectionDefinitions(collections)
-        lastCatalogSync = lastCatalogSync?.takeIf {
-            it.collections == collections && it.locale == syncInput.second
-        }
+        // Collection-only changes do not invalidate the catalog definitions. Keep the
+        // catalog sync key current so the next catalog emission does not repeat the same
+        // normalization/persistence pass for the already-applied collection snapshot.
+        lastCatalogSync = lastCatalogSync
+            ?.takeIf { it.locale == syncInput.second }
+            ?.copy(collections = collections)
         lastCollectionSync = syncInput
         normalizePreferences()
         enforcePinnedCollectionsAtTop()
