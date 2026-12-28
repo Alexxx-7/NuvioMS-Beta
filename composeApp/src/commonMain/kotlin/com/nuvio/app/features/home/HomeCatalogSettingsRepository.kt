@@ -157,8 +157,21 @@ object HomeCatalogSettingsRepository {
         val syncInput = CatalogSyncInput(addons, collections, Locale.current.toLanguageTag(), ServerRepository.uiState.value.revision)
         if (lastCatalogSync == syncInput) return
         val previousPreferences = preferences
-        definitions = catalogDefinitions ?: buildHomeCatalogDefinitions(addons)
-        collectionDefinitions = buildCollectionDefinitions(collections)
+        val previousSyncInput = lastCatalogSync
+        val nextDefinitions = catalogDefinitions ?: buildHomeCatalogDefinitions(addons)
+        val nextCollectionDefinitions = buildCollectionDefinitions(collections)
+        // A collection's source list can change without changing any catalog-setting
+        // preference (key, title, folder count, or pin state). Do not normalize and persist
+        // preferences for that source-only update; still refresh the sync snapshot below.
+        val shouldNormalizePreferences =
+            previousSyncInput == null ||
+                previousSyncInput.addons != syncInput.addons ||
+                previousSyncInput.locale != syncInput.locale ||
+                previousSyncInput.serverRevision != syncInput.serverRevision ||
+                nextDefinitions != definitions ||
+                nextCollectionDefinitions != collectionDefinitions
+        definitions = nextDefinitions
+        collectionDefinitions = nextCollectionDefinitions
         lastCatalogSync = syncInput
         lastCollectionSync = lastCollectionSync?.takeIf {
             it.first == collections && it.second == syncInput.locale
@@ -167,10 +180,12 @@ object HomeCatalogSettingsRepository {
             publish()
             return
         }
-        normalizePreferences()
-        enforcePinnedCollectionsAtTop()
+        if (shouldNormalizePreferences) {
+            normalizePreferences()
+            enforcePinnedCollectionsAtTop()
+        }
         publish()
-        if (preferences != previousPreferences) persist()
+        if (shouldNormalizePreferences && preferences != previousPreferences) persist()
     }
 
     fun syncCollections(collections: List<Collection>) {
@@ -178,18 +193,25 @@ object HomeCatalogSettingsRepository {
         val syncInput = collections to Locale.current.toLanguageTag()
         if (lastCollectionSync == syncInput) return
         val previousPreferences = preferences
-        collectionDefinitions = buildCollectionDefinitions(collections)
-        // Collection-only changes do not invalidate the catalog definitions. Keep the
-        // catalog sync key current so the next catalog emission does not repeat the same
-        // normalization/persistence pass for the already-applied collection snapshot.
+        val nextCollectionDefinitions = buildCollectionDefinitions(collections)
+        val localeChanged = lastCatalogSync?.locale?.let { it != syncInput.second } == true ||
+            lastCollectionSync?.second?.let { it != syncInput.second } == true
+        val shouldNormalizePreferences =
+            localeChanged || nextCollectionDefinitions != collectionDefinitions
+        collectionDefinitions = nextCollectionDefinitions
+        // Keep the catalog snapshot current even when only folder sources changed. The
+        // settings definitions are unchanged in that case, so preference normalization
+        // would only cause a redundant storage write.
         lastCatalogSync = lastCatalogSync
             ?.takeIf { it.locale == syncInput.second }
             ?.copy(collections = collections)
         lastCollectionSync = syncInput
-        normalizePreferences()
-        enforcePinnedCollectionsAtTop()
+        if (shouldNormalizePreferences) {
+            normalizePreferences()
+            enforcePinnedCollectionsAtTop()
+        }
         publish()
-        if (preferences != previousPreferences) persist()
+        if (shouldNormalizePreferences && preferences != previousPreferences) persist()
         HomeRepository.applyCurrentSettings()
     }
 
