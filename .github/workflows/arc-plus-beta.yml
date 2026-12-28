@@ -104,11 +104,28 @@ jobs:
           ref: library
           path: mpv-android-source
 
+      # Reuse the already-verified HEVC AAR across builds. The cache key is
+      # tied to both the local HEVC patch script and upstream build scripts.
+      - name: Cache verified HEVC runtime
+        id: hevc-cache
+        uses: actions/cache@v6
+        with:
+          path: composeApp/libs/mpv-android-hevc.aar
+          key: "mpv-hevc-arm64-${{ runner.os }}-${{ hashFiles('scripts/build-hevc-libmpv.sh', 'mpv-android-source/buildscripts/**') }}"
+
+      - name: Validate cached HEVC runtime
+        if: steps.hevc-cache.outputs.cache-hit == 'true'
+        run: |
+          test -s composeApp/libs/mpv-android-hevc.aar
+          unzip -l composeApp/libs/mpv-android-hevc.aar | grep -q 'jni/arm64-v8a/libmpv.so'
+
       - name: Export upstream CI environment
+        if: steps.hevc-cache.outputs.cache-hit != 'true'
         working-directory: mpv-android-source
         run: buildscripts/include/ci.sh export >> "$GITHUB_ENV"
 
       - name: Cache upstream native dependencies
+        if: steps.hevc-cache.outputs.cache-hit != 'true'
         uses: actions/cache@v6
         with:
           path: gh-cache/
@@ -117,12 +134,14 @@ jobs:
           enableCrossOsArchive: true
 
       - name: Install upstream build packages
+        if: steps.hevc-cache.outputs.cache-hit != 'true'
         run: |
           sudo apt-get update
           sudo apt-get install -y autoconf pkg-config libtool ninja-build python3-pip gperf nasm
           python3 -m pip install --break-system-packages --upgrade "meson>=1.11.0"
 
       - name: Download SDK and prepare upstream dependency cache
+        if: steps.hevc-cache.outputs.cache-hit != 'true'
         working-directory: mpv-android-source
         run: buildscripts/include/ci.sh install
         env:
@@ -130,12 +149,14 @@ jobs:
           CACHE_FOLDER: "${{ github.workspace }}/gh-cache"
 
       - name: Validate upstream mpv-android build inputs
+        if: steps.hevc-cache.outputs.cache-hit != 'true'
         run: |
           test -x mpv-android-source/buildscripts/buildall.sh
           test -s mpv-android-source/buildscripts/scripts/ffmpeg.sh
           test -s mpv-android-source/buildscripts/scripts/mbedtls.sh
 
       - name: Build HEVC-enabled libmpv runtime
+        if: steps.hevc-cache.outputs.cache-hit != 'true'
         run: bash "${GITHUB_WORKSPACE}/scripts/build-hevc-libmpv.sh"
         env:
           NUMBER_OF_PROCESSORS: 4
