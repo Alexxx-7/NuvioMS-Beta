@@ -62,6 +62,7 @@ class StreamOrientationTest {
         AddonRepository.clearLocalState()
         MetaDetailsRepository.clear()
         StreamsRepository.clear()
+        runBlocking { com.nuvio.app.features.streams.StreamSearchSessions.clear() }
         StreamLaunchStore.clear()
         OrientationTrackingActivity.requests.clear()
     }
@@ -70,6 +71,7 @@ class StreamOrientationTest {
     fun clearState() {
         PlayerSettingsRepository.clearLocalState()
         StreamsRepository.clear()
+        runBlocking { com.nuvio.app.features.streams.StreamSearchSessions.clear() }
         StreamLaunchStore.clear()
         AddonRepository.clearLocalState()
         MetaDetailsRepository.clear()
@@ -184,7 +186,7 @@ class StreamOrientationTest {
                         val state = StreamsRepository.uiState.value
                         state.groups.flatMap { it.streams }.isNotEmpty() && !state.isAnyLoading
                     }
-                } catch (failure: Exception) {
+                } catch (failure: Throwable) {
                     val state = StreamsRepository.uiState.value
                     throw AssertionError(
                         "Stream search did not settle (attempt=$attempt, requests=${server.requestCount}, " +
