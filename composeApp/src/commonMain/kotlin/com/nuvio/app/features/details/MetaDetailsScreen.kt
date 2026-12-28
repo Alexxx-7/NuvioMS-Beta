@@ -1150,6 +1150,17 @@ fun MetaDetailsScreen(
                     } else {
                         null
                     }
+                    val expectedEpisodeFocusItemCount = 1 + sectionGroups.sumOf { group ->
+                        if (
+                            sectionSettings.episodeCardStyle == MetaEpisodeCardStyle.List &&
+                            group.sections.singleOrNull()?.key == MetaScreenSectionKey.EPISODES
+                        ) {
+                            val episodeCount = episodeListGroupedEpisodes[currentEpisodeListSeason].orEmpty().size
+                            if (episodeCount == 0) 0 else episodeCount + 1
+                        } else {
+                            1
+                        }
+                    }
                     val screenTopInset = if (LocalUseNativeNavigation.current) {
                         platformPhysicalTopInset()
                     } else {
@@ -1157,7 +1168,7 @@ fun MetaDetailsScreen(
                     }
                     val detailHeaderInset = with(density) { (screenTopInset + 56.dp).roundToPx() }
                     val episodeFocusScroll = episodeFocus?.let {
-                        rememberEpisodeFocusScroll(listState, it, focusedItemIndex, detailHeaderInset)
+                        rememberEpisodeFocusScroll(listState, it, focusedItemIndex, detailHeaderInset, expectedEpisodeFocusItemCount)
                     }
                     val screenHeight = maxHeight
                     val isTablet = useTabletLayout || maxWidth >= 720.dp
@@ -2123,6 +2134,7 @@ private fun rememberEpisodeFocusScroll(
     episodeFocus: DetailEpisodeFocus,
     itemIndex: Int?,
     headerInset: Int,
+    expectedItemCount: Int,
 ): NestedScrollConnection {
     var didFocus by rememberSaveable(episodeFocus) { mutableStateOf(false) }
     var keepInView by remember(listState, episodeFocus) { mutableStateOf(!didFocus) }
@@ -2137,7 +2149,7 @@ private fun rememberEpisodeFocusScroll(
         }
     }
 
-    LaunchedEffect(listState, episodeFocus, itemIndex, headerInset, keepInView) {
+    LaunchedEffect(listState, episodeFocus, itemIndex, headerInset, expectedItemCount, keepInView) {
         val targetIndex = itemIndex ?: return@LaunchedEffect
         if (!keepInView) return@LaunchedEffect
         fun focusedOffset(): Int? =
@@ -2145,7 +2157,7 @@ private fun rememberEpisodeFocusScroll(
 
         // Wait until the updated LazyColumn item provider has measured the target. Scrolling
         // before this point can clamp to the old last item when metadata inserts a section above it.
-        snapshotFlow { listState.layoutInfo.totalItemsCount }.first { count -> count > targetIndex }
+        snapshotFlow { listState.layoutInfo.totalItemsCount }.first { count -> count >= expectedItemCount && count > targetIndex }
         if (!keepInView) return@LaunchedEffect
         listState.scrollToItem(targetIndex, scrollOffset = -headerInset)
         didFocus = true

@@ -8,6 +8,7 @@ import com.nuvio.app.core.ui.NuvioTheme
 import com.nuvio.app.features.addons.AddonRepository
 import com.nuvio.app.features.addons.AddonStorage
 import com.nuvio.app.features.details.MetaDetailsRepository
+import com.nuvio.app.features.home.OfflineMetadataCache
 import com.nuvio.app.features.player.PlayerSettingsRepository
 import com.nuvio.app.features.player.PlayerSettingsStorage
 import com.nuvio.app.features.profiles.ProfileRepository
@@ -54,6 +55,7 @@ class StreamOrientationTest {
     @BeforeTest
     fun initialize() {
         val context = RuntimeEnvironment.getApplication()
+        OfflineMetadataCache.clearDetails()
         PlayerSettingsStorage.initialize(context)
         AddonStorage.initialize(context)
         BingeGroupCacheStorage.initialize(context)
@@ -69,6 +71,7 @@ class StreamOrientationTest {
 
     @AfterTest
     fun clearState() {
+        OfflineMetadataCache.clearDetails()
         PlayerSettingsRepository.clearLocalState()
         StreamsRepository.clear()
         runBlocking { com.nuvio.app.features.streams.StreamSearchSessions.clear() }
