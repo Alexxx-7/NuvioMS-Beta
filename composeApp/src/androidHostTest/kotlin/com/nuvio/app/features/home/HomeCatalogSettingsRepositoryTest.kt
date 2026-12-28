@@ -168,7 +168,7 @@ class HomeCatalogSettingsRepositoryTest {
                 HomeCatalogSettingsRepository.syncCollections(CollectionRepository.collections.value)
 
                 withTimeout(5_000) { HomeRepository.uiState.first { it.heroItems.singleOrNull()?.id == "new" } }
-                assertEquals(editCount + 1, preferences.editCount)
+                assertEquals(editCount, preferences.editCount)
                 HomeCatalogSettingsRepository.syncCatalogs(addons)
                 HomeCatalogSettingsRepository.syncCollections(CollectionRepository.collections.value)
                 assertEquals(editCount + 1, preferences.editCount)
@@ -195,7 +195,7 @@ class HomeCatalogSettingsRepositoryTest {
 
         HomeCatalogSettingsRepository.syncCollections(listOf(changed))
 
-        assertTrue(preferences.editCount > editCount)
+        assertEquals(editCount, preferences.editCount)
         assertEquals(settings, HomeCatalogSettingsRepository.uiState.value)
     }
 
@@ -211,7 +211,7 @@ class HomeCatalogSettingsRepositoryTest {
         HomeCatalogSettingsRepository.syncCatalogs(addons)
         HomeCatalogSettingsRepository.syncCollections(collections)
 
-        assertEquals(editCount + 2, preferences.editCount)
+        assertEquals(editCount, preferences.editCount)
     }
 
     @Test

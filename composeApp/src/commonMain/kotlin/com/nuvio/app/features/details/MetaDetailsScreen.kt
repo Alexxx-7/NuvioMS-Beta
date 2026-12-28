@@ -2136,8 +2136,10 @@ private fun rememberEpisodeFocusScroll(
     headerInset: Int,
     expectedItemCount: Int,
 ): NestedScrollConnection {
-    var didFocus by rememberSaveable(episodeFocus) { mutableStateOf(false) }
-    var keepInView by remember(listState, episodeFocus) { mutableStateOf(!didFocus) }
+    // Keep the selected episode anchored while metadata sections arrive asynchronously.
+    // Stop only after explicit user scrolling; a restored "already focused" flag must not
+    // disable anchoring before late sections have finished changing the LazyColumn indices.
+    var keepInView by remember(listState, episodeFocus) { mutableStateOf(true) }
     val scrollObserver = remember(listState, episodeFocus) {
         object : NestedScrollConnection {
             override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
@@ -2160,7 +2162,6 @@ private fun rememberEpisodeFocusScroll(
         snapshotFlow { listState.layoutInfo.totalItemsCount }.first { count -> count >= expectedItemCount && count > targetIndex }
         if (!keepInView) return@LaunchedEffect
         listState.scrollToItem(targetIndex, scrollOffset = -headerInset)
-        didFocus = true
         var positionedOffset = snapshotFlow { focusedOffset() }.first { it != null }
             ?: return@LaunchedEffect
         // Section insertions and remeasurement can move the target before the user starts browsing.

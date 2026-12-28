@@ -177,6 +177,7 @@ object HomeCatalogSettingsRepository {
         ensureLoaded()
         val syncInput = collections to Locale.current.toLanguageTag()
         if (lastCollectionSync == syncInput) return
+        val previousPreferences = preferences
         collectionDefinitions = buildCollectionDefinitions(collections)
         lastCatalogSync = lastCatalogSync?.takeIf {
             it.collections == collections && it.locale == syncInput.second
@@ -185,7 +186,7 @@ object HomeCatalogSettingsRepository {
         normalizePreferences()
         enforcePinnedCollectionsAtTop()
         publish()
-        persist()
+        if (preferences != previousPreferences) persist()
         HomeRepository.applyCurrentSettings()
     }
 
