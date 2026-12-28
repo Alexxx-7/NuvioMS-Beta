@@ -1136,16 +1136,41 @@ fun MetaDetailsScreen(
                     val episodeSectionIndex = sectionGroups.indexOfFirst { group ->
                         group.sections.any { it.key == MetaScreenSectionKey.EPISODES }
                     }
-                    // Each configured section group is one outer LazyColumn item. List-style
-                    // episode cards live inside that section's Column, not as outer list items.
-                    // Anchor the episode section itself so late metadata insertion above it
-                    // cannot shift the selected episode out of view.
                     val focusedItemIndex = if (focusedEpisode != null && episodeSectionIndex >= 0) {
-                        episodeSectionIndex + 1 // The hero occupies the first LazyColumn item.
+                        // In List mode, the episode section expands into a season header and
+                        // one outer LazyColumn item per episode. In Horizontal mode, it stays
+                        // a single section item. Keep the focus index aligned with that layout.
+                        val sectionItemIndex = episodeSectionIndex + 1 // The hero is item zero.
+                        if (sectionSettings.episodeCardStyle == MetaEpisodeCardStyle.List) {
+                            episodeListGroupedEpisodes[currentEpisodeListSeason]
+                                ?.indexOfFirst { episode ->
+                                    episode.id == focusedEpisode.id ||
+                                        (
+                                            episode.episode == focusedEpisode.episode &&
+                                                normalizeSeasonNumber(episode.season) ==
+                                                normalizeSeasonNumber(focusedEpisode.season)
+                                        )
+                                }
+                                ?.takeIf { it >= 0 }
+                                ?.let { sectionItemIndex + 1 + it } // Include the season header.
+                                ?: sectionItemIndex
+                        } else {
+                            sectionItemIndex
+                        }
                     } else {
                         null
                     }
-                    val expectedEpisodeFocusItemCount = 1 + sectionGroups.size
+                    val expectedEpisodeFocusItemCount = 1 + sectionGroups.sumOf { group ->
+                        if (
+                            sectionSettings.episodeCardStyle == MetaEpisodeCardStyle.List &&
+                            group.sections.singleOrNull()?.key == MetaScreenSectionKey.EPISODES
+                        ) {
+                            val episodeCount = episodeListGroupedEpisodes[currentEpisodeListSeason].orEmpty().size
+                            if (episodeCount == 0) 0 else episodeCount + 1 // Header plus episode rows.
+                        } else {
+                            1
+                        }
+                    }
                     val screenTopInset = if (LocalUseNativeNavigation.current) {
                         platformPhysicalTopInset()
                     } else {
