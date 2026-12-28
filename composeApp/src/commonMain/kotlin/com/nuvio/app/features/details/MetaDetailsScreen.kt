@@ -1136,31 +1136,16 @@ fun MetaDetailsScreen(
                     val episodeSectionIndex = sectionGroups.indexOfFirst { group ->
                         group.sections.any { it.key == MetaScreenSectionKey.EPISODES }
                     }
+                    // Each configured section group is one outer LazyColumn item. List-style
+                    // episode cards live inside that section's Column, not as outer list items.
+                    // Anchor the episode section itself so late metadata insertion above it
+                    // cannot shift the selected episode out of view.
                     val focusedItemIndex = if (focusedEpisode != null && episodeSectionIndex >= 0) {
-                        // The hero occupies the first item. List-style episodes also have a season header.
-                        val sectionIndex = episodeSectionIndex + 1
-                        if (sectionSettings.episodeCardStyle == MetaEpisodeCardStyle.List) {
-                            episodeListGroupedEpisodes[currentEpisodeListSeason]
-                                ?.indexOf(focusedEpisode)
-                                ?.takeIf { it >= 0 }
-                                ?.let { sectionIndex + 1 + it }
-                        } else {
-                            sectionIndex
-                        }
+                        episodeSectionIndex + 1 // The hero occupies the first LazyColumn item.
                     } else {
                         null
                     }
-                    val expectedEpisodeFocusItemCount = 1 + sectionGroups.sumOf { group ->
-                        if (
-                            sectionSettings.episodeCardStyle == MetaEpisodeCardStyle.List &&
-                            group.sections.singleOrNull()?.key == MetaScreenSectionKey.EPISODES
-                        ) {
-                            val episodeCount = episodeListGroupedEpisodes[currentEpisodeListSeason].orEmpty().size
-                            if (episodeCount == 0) 0 else episodeCount + 1
-                        } else {
-                            1
-                        }
-                    }
+                    val expectedEpisodeFocusItemCount = 1 + sectionGroups.size
                     val screenTopInset = if (LocalUseNativeNavigation.current) {
                         platformPhysicalTopInset()
                     } else {
