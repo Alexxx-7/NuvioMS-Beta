@@ -2164,21 +2164,23 @@ private fun rememberEpisodeFocusScroll(
     LaunchedEffect(listState, episodeFocus, itemIndex, headerInset, expectedItemCount, keepInView) {
         val targetIndex = itemIndex ?: return@LaunchedEffect
         if (!keepInView) return@LaunchedEffect
-        fun focusedOffset(): Int? =
-            listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == targetIndex }?.offset
 
         // Wait until the updated LazyColumn item provider has measured the target. Scrolling
         // before this point can clamp to the old last item when metadata inserts a section above it.
-        snapshotFlow { listState.layoutInfo.totalItemsCount }.first { count -> count >= expectedItemCount && count > targetIndex }
+        snapshotFlow { listState.layoutInfo.totalItemsCount }.first { count ->
+            count >= expectedItemCount && count > targetIndex
+        }
         if (!keepInView) return@LaunchedEffect
-        listState.scrollToItem(targetIndex, scrollOffset = -headerInset)
-        var positionedOffset = snapshotFlow { focusedOffset() }.first { it != null }
-            ?: return@LaunchedEffect
-        // Section insertions and remeasurement can move the target before the user starts browsing.
-        snapshotFlow { focusedOffset() }.collect { offset ->
-            if (keepInView && offset != null && offset != positionedOffset) {
+
+        // Keep the focused row at the same header-relative position while asynchronous metadata
+        // changes the list. The target can temporarily leave the visible range during a remeasure;
+        // observing only non-null offsets would miss that displacement and leave it off-screen.
+        snapshotFlow {
+            listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == targetIndex }?.offset
+        }.collect { offset ->
+            if (!keepInView) return@collect
+            if (offset == null || kotlin.math.abs(offset - headerInset) > 1) {
                 listState.scrollToItem(targetIndex, scrollOffset = -headerInset)
-                positionedOffset = focusedOffset() ?: positionedOffset
             }
         }
     }
