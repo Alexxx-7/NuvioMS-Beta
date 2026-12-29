@@ -2161,6 +2161,11 @@ private fun rememberEpisodeFocusScroll(
         }
     }
 
+    // Preserve the first focused-row offset across LazyColumn index changes. A late section
+    // can insert items above the episode, changing its index while the user's visual anchor
+    // should remain unchanged.
+    val anchoredOffset = remember(listState, episodeFocus) { mutableStateOf<Int?>(null) }
+
     LaunchedEffect(listState, episodeFocus, itemIndex, headerInset, expectedItemCount, keepInView) {
         val targetIndex = itemIndex ?: return@LaunchedEffect
         if (!keepInView) return@LaunchedEffect
@@ -2172,15 +2177,23 @@ private fun rememberEpisodeFocusScroll(
         }
         if (!keepInView) return@LaunchedEffect
 
-        // Keep the focused row at the same header-relative position while asynchronous metadata
-        // changes the list. The target can temporarily leave the visible range during a remeasure;
-        // observing only non-null offsets would miss that displacement and leave it off-screen.
+        val desiredOffset = anchoredOffset.value ?: run {
+            listState.scrollToItem(targetIndex, scrollOffset = -headerInset)
+            val measuredOffset = snapshotFlow {
+                listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == targetIndex }?.offset
+            }.first { it != null } ?: return@LaunchedEffect
+            anchoredOffset.value = measuredOffset
+            measuredOffset
+        }
+
+        // Keep the same visual anchor even when metadata changes the target index or temporarily
+        // removes it from the visible range during remeasurement.
         snapshotFlow {
             listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == targetIndex }?.offset
         }.collect { offset ->
             if (!keepInView) return@collect
-            if (offset == null || kotlin.math.abs(offset - headerInset) > 1) {
-                listState.scrollToItem(targetIndex, scrollOffset = -headerInset)
+            if (offset == null || kotlin.math.abs(offset - desiredOffset) > 1) {
+                listState.scrollToItem(targetIndex, scrollOffset = -desiredOffset)
             }
         }
     }
