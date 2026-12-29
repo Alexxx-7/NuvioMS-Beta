@@ -197,9 +197,19 @@ jobs:
             exit 1
           fi
 
+      # Robolectric stores its large Android SDK jars outside Gradle's cache.
+      # Persist them between runs and fetch misses from Google's Maven Central mirror.
+      - name: Cache Robolectric SDK artifacts
+        uses: actions/cache@v6
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: "robolectric-sdk-${{ runner.os }}-${{ hashFiles('composeApp/build.gradle.kts') }}"
+          restore-keys: |
+            robolectric-sdk-${{ runner.os }}-
+
       - name: Run Android host tests
         id: host-tests
-        run: ./gradlew :composeApp:testAndroidHostTest --no-configuration-cache -Drobolectric.dependency.repo.url=https://repo.maven.apache.org/maven2 -Drobolectric.dependency.repo.id=central -Pnuvio.android.distribution=full -Pnuvio.ios.distribution=appstore -Pkotlin.compiler.execution.strategy=in-process -Dorg.gradle.jvmargs="-Xmx5g -Dfile.encoding=UTF-8 -XX:MaxMetaspaceSize=1g" --max-workers=2 --stacktrace
+        run: ./gradlew :composeApp:testAndroidHostTest --no-configuration-cache -Drobolectric.dependency.repo.url=https://maven-central.storage-download.googleapis.com/maven2/ -Drobolectric.dependency.repo.id=google-maven-central -Pnuvio.android.distribution=full -Pnuvio.ios.distribution=appstore -Pkotlin.compiler.execution.strategy=in-process -Dorg.gradle.jvmargs="-Xmx5g -Dfile.encoding=UTF-8 -XX:MaxMetaspaceSize=1g" --max-workers=2 --stacktrace
 
       - name: Upload Android host-test reports
         if: always()
