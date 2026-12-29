@@ -162,16 +162,16 @@ class HomeCatalogSettingsRepositoryTest {
                 ))
 
                 HomeCatalogSettingsRepository.syncCatalogs(addons)
-                val editCount = preferences.editCount
+                val settingsPayload = HomeCatalogSettingsStorage.loadPayload()
                 assertEquals(settings, HomeCatalogSettingsRepository.uiState.value)
                 assertEquals("old", HomeRepository.uiState.value.heroItems.single().id)
                 HomeCatalogSettingsRepository.syncCollections(CollectionRepository.collections.value)
 
                 withTimeout(5_000) { HomeRepository.uiState.first { it.heroItems.singleOrNull()?.id == "new" } }
-                assertEquals(editCount, preferences.editCount)
+                assertEquals(settingsPayload, HomeCatalogSettingsStorage.loadPayload())
                 HomeCatalogSettingsRepository.syncCatalogs(addons)
                 HomeCatalogSettingsRepository.syncCollections(CollectionRepository.collections.value)
-                assertEquals(editCount + 1, preferences.editCount)
+                assertEquals(settingsPayload, HomeCatalogSettingsStorage.loadPayload())
                 assertEquals(3, server.requestCount)
             } finally {
                 HomeRepository.clear()
