@@ -72,7 +72,7 @@ actual fun TelegramSettingsScreen(
         item {
             Text("Telegram personal account", style = MaterialTheme.typography.titleLarge)
             Text(
-                "Connect your own Telegram account. API credentials are entered on this device and are not saved by NuvioMS.",
+                "Connect your own Telegram account. API ID and API hash are encrypted with Android Keystore on this device; Telegram verification codes and two-step passwords are never stored.",
                 style = MaterialTheme.typography.bodyMedium,
             )
         }
@@ -100,7 +100,14 @@ actual fun TelegramSettingsScreen(
                     error = null
                     runCatching { TelegramTdlibPlatform.connect(apiId.toInt(), apiHash) }
                         .onFailure { error = it.message ?: "Could not connect" }
-                }, enabled = apiId.isNotBlank() && apiHash.isNotBlank()) { Text("Connect") }
+                }, enabled = apiId.isNotBlank() && apiHash.isNotBlank()) { Text("Connect and save securely") }
+                if (TelegramTdlibPlatform.hasSavedCredentials()) {
+                    Button(onClick = {
+                        TelegramTdlibPlatform.clearSavedCredentials()
+                        apiId = ""
+                        apiHash = ""
+                    }) { Text("Clear saved API credentials") }
+                }
             }
         }
         when (auth.status) {
