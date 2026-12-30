@@ -37,6 +37,8 @@ import com.nuvio.app.features.library.LocalMediaFilenameParser
 object TelegramTdlibPlatform {
     private const val PREFS = "nuvio_telegram_secure"
     private const val DB_KEY = "tdlib_database_key"
+    private const val API_ID_KEY = "telegram_api_id_encrypted"
+    private const val API_HASH_KEY = "telegram_api_hash_encrypted"
     private const val MATCHES_KEY = "telegram_tmdb_matches"
     private const val SELECTED_CHATS_KEY = "telegram_selected_personal_sources"
     private const val KEY_ALIAS = "com.nuvio.app.telegram.database"
@@ -47,6 +49,7 @@ object TelegramTdlibPlatform {
     private var client: Client? = null
     private var apiId: Int = 0
     private var apiHash: String = ""
+    private var autoRestoreAttempted: Boolean = false
 
     private val mutableState = MutableStateFlow(TelegramAuthSnapshot())
     val state: StateFlow<TelegramAuthSnapshot> = mutableState.asStateFlow()
@@ -81,6 +84,40 @@ object TelegramTdlibPlatform {
         appContext = context.applicationContext
         loadMatches()
         loadSelectedChats()
+        if (!autoRestoreAttempted) {
+            autoRestoreAttempted = true
+            restoreSavedConnection()
+        }
+    }
+
+    private fun restoreSavedConnection() {
+        val context = appContext ?: return
+        val preferences = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val encryptedId = preferences.getString(API_ID_KEY, null) ?: return
+        val encryptedHash = preferences.getString(API_HASH_KEY, null) ?: return
+        runCatching {
+            val savedId = decryptSecret(encryptedId).toInt()
+            val savedHash = decryptSecret(encryptedHash)
+            connect(savedId, savedHash, persistCredentials = false)
+        }.onFailure {
+            mutableState.value = TelegramAuthSnapshot(
+                TelegramAuthStatus.ERROR,
+                "Saved Telegram connection data could not be unlocked. Re-enter your API ID and API hash.",
+            )
+        }
+    }
+
+    fun hasSavedCredentials(): Boolean {
+        val preferences = appContext?.getSharedPreferences(PREFS, Context.MODE_PRIVATE) ?: return false
+        return !preferences.getString(API_ID_KEY, null).isNullOrBlank() &&
+            !preferences.getString(API_HASH_KEY, null).isNullOrBlank()
+    }
+
+    fun clearSavedCredentials() {
+        appContext?.getSharedPreferences(PREFS, Context.MODE_PRIVATE)?.edit()
+            ?.remove(API_ID_KEY)
+            ?.remove(API_HASH_KEY)
+            ?.apply()
     }
 
     /** Personal sources are independent from public Telegram search providers. */
@@ -190,10 +227,11 @@ object TelegramTdlibPlatform {
     }
 
     @Synchronized
-    fun connect(applicationId: Int, applicationHash: String) {
+    fun connect(applicationId: Int, applicationHash: String, persistCredentials: Boolean = true) {
         val context = checkNotNull(appContext) { "Telegram platform is not initialized" }
         require(applicationId > 0) { "Enter a valid Telegram API ID" }
         require(applicationHash.isNotBlank()) { "Enter a valid Telegram API hash" }
+        if (persistCredentials) persistApiCredentials(applicationId, applicationHash.trim())
         disconnect()
         apiId = applicationId
         apiHash = applicationHash.trim()
@@ -645,6 +683,31 @@ object TelegramTdlibPlatform {
                 onResult(result)
             }
         }
+    }
+
+    private fun persistApiCredentials(applicationId: Int, applicationHash: String) {
+        val preferences = checkNotNull(appContext).getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        preferences.edit()
+            .putString(API_ID_KEY, encryptSecret(applicationId.toString()))
+            .putString(API_HASH_KEY, encryptSecret(applicationHash))
+            .apply()
+    }
+
+    private fun encryptSecret(value: String): String {
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.ENCRYPT_MODE, keystoreKey())
+        val packed = cipher.iv + cipher.doFinal(value.toByteArray(Charsets.UTF_8))
+        return Base64.encodeToString(packed, Base64.NO_WRAP)
+    }
+
+    private fun decryptSecret(value: String): String {
+        val packed = Base64.decode(value, Base64.NO_WRAP)
+        require(packed.size > 12) { "Saved Telegram credential is invalid" }
+        val iv = packed.copyOfRange(0, 12)
+        val ciphertext = packed.copyOfRange(12, packed.size)
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.DECRYPT_MODE, keystoreKey(), GCMParameterSpec(128, iv))
+        return cipher.doFinal(ciphertext).toString(Charsets.UTF_8)
     }
 
     private fun getOrCreateDatabaseKey(context: Context): ByteArray {
